@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { signInWithCredentials, signInWithMagicLink, signInWithGoogle } from "./actions";
+import { signInWithCredentials, signInWithGoogle } from "./actions";
 
 export const metadata = { title: "Sign in" };
 
@@ -8,13 +8,12 @@ const ERROR_MESSAGES: Record<string, string> = {
   InvalidCredentials: "That email and password don't match. Please try again.",
   CredentialsSignin: "That email and password don't match. Please try again.",
   AccessDenied: "Sign-in is limited to registered members with an @iiitl.ac.in email.",
-  RateLimited: "Too many sign-in links requested. Please wait a while and try again.",
+  RateLimited: "Too many sign-in attempts. Please wait a few minutes and try again.",
   OAuthAccountNotLinked:
     "This email is registered with a password. Sign in with your password instead.",
   SignupUnavailable: "Sign-up is temporarily unavailable. Please try again later.",
   TokenExpired: "That link has expired. Please start again.",
   InvalidToken: "That link is invalid. Please start again.",
-  Verification: "That sign-in link is invalid or has already been used.",
 };
 
 const SUCCESS_MESSAGES: Record<string, string> = {
@@ -24,12 +23,21 @@ const SUCCESS_MESSAGES: Record<string, string> = {
 
 const GENERIC_ERROR = "Something went wrong while signing you in. Please try again.";
 
+/**
+ * Looks a query-string code up in a message table. Own keys only, so a code
+ * like `__proto__` or `constructor` can't pull something other than a message
+ * out of the object and break the page.
+ */
+function messageFor(messages: Record<string, string>, code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(messages, code) ? messages[code] : null;
+}
+
 export default async function LoginPage(props: {
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
   const { error, success } = await props.searchParams;
-  const errorMessage = error ? ERROR_MESSAGES[error] ?? GENERIC_ERROR : null;
-  const successMessage = !errorMessage && success ? SUCCESS_MESSAGES[success] : null;
+  const errorMessage = error ? messageFor(ERROR_MESSAGES, error) ?? GENERIC_ERROR : null;
+  const successMessage = !errorMessage && success ? messageFor(SUCCESS_MESSAGES, success) : null;
 
   return (
     <div className="flex min-h-[calc(100dvh-64px)] w-full flex-col bg-background lg:min-h-[1024px] lg:flex-row">
@@ -221,14 +229,6 @@ export default async function LoginPage(props: {
                   <span className="text-[12px] leading-[16px]" aria-hidden="true">
                     →
                   </span>
-                </button>
-
-                <button
-                  formAction={signInWithMagicLink}
-                  type="submit"
-                  className="inline-flex w-full cursor-pointer items-center justify-center rounded-[4px] border border-brand bg-transparent px-[17px] py-[11px] text-[14px] leading-[20px] font-medium text-brand transition-colors hover:bg-surface"
-                >
-                  Send magic link instead
                 </button>
               </div>
             </div>

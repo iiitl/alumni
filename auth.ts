@@ -1,13 +1,33 @@
-import NextAuth from "next-auth"
+import NextAuth, { CredentialsSignin } from "next-auth"
 import Google from "next-auth/providers/google"
 import Credentials from "next-auth/providers/credentials"
-import { sendEmail } from "@/lib/email"
 import { getMongoClient } from "@/lib/mongodb"
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
 import { limit } from "@/lib/ratelimit";
-import { IIITL_EMAIL_DOMAIN, getClientIp, isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
+import { IIITL_EMAIL_DOMAIN, isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
+import { clientIpKey } from "@/lib/client-ip";
 import bcrypt from "bcryptjs"
 import { savePendingGoogleSignup } from "@/lib/pending-google-signup"
+
+/** The `code` Auth.js reports when a password sign-in is refused for too many attempts. */
+export const RATE_LIMITED_CODE = "rate_limited";
+
+class RateLimitedSignin extends CredentialsSignin {
+  code = RATE_LIMITED_CODE;
+}
+
+/**
+ * Longer than any password the site accepts. Anything bigger is refused
+ * before it is hashed.
+ */
+const MAX_SIGNIN_PASSWORD_LENGTH = 1024;
+
+/**
+ * A bcrypt hash that no password matches. Sign-ins for unknown addresses are
+ * compared against it, so they take as long as a wrong password for a member
+ * and the response time doesn't show who has an account.
+ */
+const NO_ACCOUNT_HASH = "$2b$10$A245x9qhol4P3ZuqA0z6iuhMdobSHAbzzQHH7lkSDG40N.N/fz0pS";
 
 /**
  * Logs a rejected sign-in so abuse can be monitored without telling the user why.
@@ -20,8 +40,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter: MongoDBAdapter(getMongoClient),
   session: {
     // The Credentials provider only ever issues JWT session cookies, so the
-    // whole app uses JWT sessions. The adapter still stores users, accounts and
-    // magic-link verification tokens.
+    // whole app uses JWT sessions. The adapter still stores users and their
+    // linked Google accounts.
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60,
     updateAge: 24 * 60 * 60,
@@ -29,7 +49,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   pages: {
     signIn: "/login",
     error: "/login",
-    verifyRequest: "/login/check-email",
   },
   providers: [
     Google({
@@ -42,47 +61,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         },
       },
     }),
-    {
-      id: "email",
-      name: "Email",
-      type: "email",
-      async sendVerificationRequest({ identifier, url }) {
-        // Backstop for requests that hit /api/auth/signin/email directly. The
-        // login server action checks its own bucket first so it can show a message.
-        const { success } = await limit(`magic_link_${identifier}`, {
-          maxRequests: 5,
-          window: '1h'
-        });
-
-        if (!success) {
-          logRejectedSignIn("magic_link_rate_limited", { email: identifier });
-          throw new Error("Rate limit exceeded");
-        }
-
-        const sent = await sendEmail({
-          to: identifier,
-          subject: "Sign in to the IIITL Platform",
-          html: `
-            <div style="font-family: sans-serif; padding: 20px;">
-              <h2>Welcome to the IIITL Platform</h2>
-              <p>Click the link below to securely sign in.</p>
-              <a href="${url}" style="padding: 10px 20px; background-color: #000; color: #fff; text-decoration: none; border-radius: 5px; display: inline-block;">
-                Sign In
-              </a>
-              <p style="margin-top: 20px; font-size: 12px; color: #666;">
-                If you didn't request this, you can safely ignore this email.
-              </p>
-            </div>
-          `,
-          text: `Sign in to the IIITL Platform by clicking this link: ${url}`
-        });
-
-        // sendEmail reports failure by returning false rather than throwing.
-        if (!sent) {
-          throw new Error("Failed to send verification email.");
-        }
-      },
-    },
     Credentials({
       name: "Credentials",
       credentials: {
@@ -92,31 +70,48 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       async authorize(credentials, request) {
         const email = normalizeEmail(credentials?.email);
         const password = credentials?.password;
-        if (!isIiitlEmail(email) || typeof password !== "string" || !password) return null;
+        if (
+          !isIiitlEmail(email) ||
+          typeof password !== "string" ||
+          !password ||
+          password.length > MAX_SIGNIN_PASSWORD_LENGTH
+        ) {
+          return null;
+        }
 
         // Limit password guessing. Lives here rather than in the server action
         // so direct POSTs to /api/auth/callback/credentials are covered too.
         // One bucket per IP (one IP trying many accounts) and one per IP and
         // account (so other IPs can't use up a member's attempts).
-        const ip = getClientIp(request.headers);
-        const [ipLimit, accountLimit] = await Promise.all([
+        const ip = clientIpKey(request.headers);
+        const [ipLimit, ipAccountLimit] = await Promise.all([
           limit(`login_ip_${ip}`, { maxRequests: 20, window: "15m" }),
           limit(`login_${ip}_${email}`, { maxRequests: 5, window: "15m" }),
         ]);
-        if (!ipLimit.success || !accountLimit.success) {
+        if (!ipLimit.success || !ipAccountLimit.success) {
           logRejectedSignIn("credentials_rate_limited", { email, ip });
-          return null;
+          throw new RateLimitedSignin();
+        }
+
+        // A third bucket per account, whatever the IP: guesses spread over
+        // many addresses still add up here. Checked last, so a single IP can
+        // only use the few attempts its own bucket allows.
+        const accountLimit = await limit(`login_account_${email}`, { maxRequests: 50, window: "1h" });
+        if (!accountLimit.success) {
+          logRejectedSignIn("credentials_account_rate_limited", { email, ip });
+          throw new RateLimitedSignin();
         }
 
         const db = (await getMongoClient()).db();
         const user = await db.collection("users").findOne({ email });
+        const hashedPassword = typeof user?.hashedPassword === "string" ? user.hashedPassword : null;
 
-        if (!user || typeof user.hashedPassword !== "string") {
+        const isValid = await bcrypt.compare(password, hashedPassword ?? NO_ACCOUNT_HASH);
+
+        if (!user || !hashedPassword) {
           logRejectedSignIn("credentials_unknown_user", { email });
           return null;
         }
-
-        const isValid = await bcrypt.compare(password, user.hashedPassword);
         if (!isValid) {
           logRejectedSignIn("credentials_bad_password", { email });
           return null;
@@ -141,19 +136,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (!isIiitlEmail(email)) {
         logRejectedSignIn("wrong_domain", { email, provider: account?.provider });
         return false;
-      }
-
-      // Magic links only sign in existing members. Without this check the
-      // adapter would create a bare user for any @iiitl.ac.in address and
-      // skip registration entirely.
-      if (account?.provider === "email") {
-        const db = (await getMongoClient()).db();
-        const existingUser = await db.collection("users").findOne({ email });
-        if (!existingUser) {
-          logRejectedSignIn("magic_link_unknown_user", { email });
-          return false;
-        }
-        return true;
       }
 
       if (account?.provider === "google") {
@@ -188,6 +170,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       }
 
       return true;
+    },
+    // Expose the member's id on the session, for checks and audit logs.
+    session({ session, token }) {
+      if (token.sub) session.user.id = token.sub;
+      return session;
     },
   },
 })
