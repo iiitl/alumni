@@ -1,11 +1,10 @@
-import { featuredAlumni } from "@/lib/data";
 import DirectoryClient from "@/app/directory/DirectoryClient";
+import { getDirectoryAlumni } from "@/lib/alumni";
 
 export const metadata = { title: "Alumni Directory" };
 
-export default function DirectoryPage() {
-  // Repeat the seed list a couple of times so the layout looks populated
-  const directory = [...featuredAlumni, ...featuredAlumni, ...featuredAlumni];
+export default async function DirectoryPage() {
+  const alumni = await getDirectoryAlumni();
 
-  return <DirectoryClient alumni={directory} />;
+  return <DirectoryClient alumni={alumni} />;
 }

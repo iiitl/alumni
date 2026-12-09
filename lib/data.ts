@@ -15,15 +15,6 @@ export type NewsItem = {
   excerpt: string;
 };
 
-export type AlumnusItem = {
-  name: string;
-  batch: string;
-  branch: string;
-  role: string;
-  company: string;
-  city: string;
-};
-
 export const events: EventItem[] = [
   {
     slug: "annual-reunion-2026",
@@ -153,41 +144,6 @@ export const news: NewsItem[] = [
     category: "Chronicle",
     excerpt:
       "Alumni and faculty look back on ten years of IIIT Lucknow, from its first classrooms to the permanent campus.",
-  },
-];
-
-export const featuredAlumni: AlumnusItem[] = [
-  {
-    name: "Aarav Mehta",
-    batch: "2019",
-    branch: "CSE",
-    role: "Senior Software Engineer",
-    company: "Google",
-    city: "Bengaluru",
-  },
-  {
-    name: "Ishita Verma",
-    batch: "2018",
-    branch: "IT",
-    role: "Product Manager",
-    company: "Atlassian",
-    city: "Sydney",
-  },
-  {
-    name: "Rohan Singh",
-    batch: "2020",
-    branch: "ECE",
-    role: "PhD Researcher",
-    company: "ETH Zurich",
-    city: "Zurich",
-  },
-  {
-    name: "Priya Nair",
-    batch: "2017",
-    branch: "CSE",
-    role: "Co-founder & CTO",
-    company: "Lumen AI",
-    city: "San Francisco",
   },
 ];
 

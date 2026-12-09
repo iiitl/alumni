@@ -116,7 +116,7 @@ export default async function LoginPage(props: {
 
         <div className="flex flex-wrap items-center justify-between gap-y-[8px] border-t border-border pt-[25px]">
           <span className="font-mono text-[11px] leading-[16.5px] tracking-[0.275px] text-muted uppercase">
-            420+ ALUMNI · 18 CITIES
+            DIRECTORY · EVENTS · JOBS
           </span>
           <div className="flex items-center gap-[6px]">
             <span className="size-[6px] rounded-full bg-status-active" aria-hidden="true" />

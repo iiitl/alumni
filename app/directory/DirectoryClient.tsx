@@ -1,212 +1,19 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AlumnusItem } from "@/lib/data";
+import type { PublicAlumnus } from "@/lib/alumni";
+import { cohortLabel, currentPosition, initials } from "@/lib/alumni-display";
 
-const quickCategories = [
-  "FOUNDERS (48)",
-  "RESEARCHERS (72)",
-  "PRODUCT & DESIGN (110)",
-  "DEEP TECH / AI (184)",
-];
+const DEGREE_ORDER = ["B.Tech", "M.Tech", "MBA", "M.Sc.", "PhD"];
 
-const availabilityFilters = [
-  {
-    id: "avail-mentor",
-    label: "Open to mentor",
-    hasActiveDot: true,
-  },
-  {
-    id: "avail-hiring",
-    label: "Hiring / Direct referrals",
-    hasActiveDot: false,
-  },
-  {
-    id: "avail-angel",
-    label: "Angel investing / Advising",
-    hasActiveDot: false,
-  },
-];
+const MAX_CITY_FILTERS = 8;
 
-const batchFilters = [
-  {
-    id: "batch-2024-2025",
-    label: "2024–2025 (Foundational)",
-    count: "310",
-    minYear: 2024,
-    maxYear: 2025,
-  },
-  {
-    id: "batch-2022-2023",
-    label: "2022–2023",
-    count: "280",
-    minYear: 2022,
-    maxYear: 2023,
-  },
-  {
-    id: "batch-2020-2021",
-    label: "2020–2021",
-    count: "265",
-    minYear: 2020,
-    maxYear: 2021,
-  },
-  {
-    id: "batch-2018-2019",
-    label: "2018–2019",
-    count: "210",
-    minYear: 2018,
-    maxYear: 2019,
-  },
-  {
-    id: "batch-2015-2017",
-    label: "2015–2017 (Founding)",
-    count: "175",
-    minYear: 2015,
-    maxYear: 2017,
-  },
-];
-
-const branchFilters = [
-  { label: "CSE" },
-  { label: "IT" },
-  { label: "CSAI" },
-  { label: "CSB" },
-  { label: "ECE" },
-];
-
-const cityFilters = [
-  {
-    id: "city-blr",
-    label: "Bengaluru, IN",
-    count: "320",
-    match: "Bengaluru",
-  },
-  {
-    id: "city-sf",
-    label: "SF Bay Area",
-    count: "140",
-    match: "San Francisco",
-  },
-  {
-    id: "city-ncr",
-    label: "Delhi NCR",
-    count: "185",
-    match: "Delhi",
-  },
-  {
-    id: "city-hyd",
-    label: "Hyderabad",
-    count: "115",
-    match: "Hyderabad",
-  },
-  {
-    id: "city-zurich",
-    label: "Zurich & Europe",
-    count: "65",
-    match: "Zurich",
-  },
-  {
-    id: "city-remote",
-    label: "Remote",
-    count: "190",
-    match: "Remote",
-  },
-];
-
-const domainTags = [
-  "Distributed Systems",
-  "AI & ML",
-  "Founders",
-  "Product Engineering",
-  "Bioinformatics",
-  "Autonomous Systems",
-];
-
-const cardPresentations = [
-  {
-    avatar: "/figma/aarav-mehta.png",
-    status: "OPEN TO MENTOR & HIRING",
-    dotClass: "bg-status-active",
-    statusTextClass: "text-brand",
-    bio: "Founding cohort. Scaling low-latency state synchronizers and database internals. Ex-Goldman Sachs technology fellow.",
-    tags: ["#Rust", "#Fintech", "#Consensus"],
-    domains: ["Distributed Systems", "AI & ML"],
-  },
-  {
-    avatar: "/figma/ananya-sharma.png",
-    status: "OPEN TO MENTOR",
-    dotClass: "bg-status-active",
-    statusTextClass: "text-brand",
-    bio: "Architecting collaborative canvas paradigms and design systems. Former design lead at Axios Technical Society.",
-    tags: ["#DesignSystems", "#UX"],
-    domains: ["Product Engineering"],
-  },
-  {
-    avatar: "/figma/rohan-varma.png",
-    status: "RESEARCH ADVISEMENT",
-    dotClass: "bg-[#3e6373]",
-    statusTextClass: "text-muted",
-    bio: "Focus on geometric deep learning, Riemannian optimization, and autonomous drone path synthesis. Ph.D. EPFL '24.",
-    tags: ["#GraphNN", "#Robotics"],
-    domains: ["AI & ML", "Autonomous Systems"],
-  },
-  {
-    avatar: "/figma/pooja-nambiar.png",
-    status: "OPEN TO MENTOR",
-    dotClass: "bg-status-active",
-    statusTextClass: "text-brand",
-    bio: "Leading financial infrastructure routing layers handling 40M+ daily events. Advisory on cloud architectures.",
-    tags: ["#DistributedSystems", "#Go"],
-    domains: ["Founders", "Distributed Systems"],
-  },
-  {
-    avatar: "/figma/directory/varun-khare.png",
-    status: "HIRING & ANGEL",
-    dotClass: "bg-accent",
-    statusTextClass: "text-accent",
-    bio: "Building generative developer platforms for automated compiler verification. Active angel investor in dev tools.",
-    tags: ["#Founders", "#Compilers"],
-    domains: ["Founders", "Product Engineering"],
-  },
-  {
-    avatar: "/figma/directory/meera-iyer.png",
-    status: "OPEN TO MENTOR",
-    dotClass: "bg-status-active",
-    statusTextClass: "text-brand",
-    bio: "Working on Borg substrate orchestration and low-power hardware acceleration for large tensor operations.",
-    tags: ["#Hardware", "#Kernels"],
-    domains: ["Distributed Systems", "AI & ML"],
-  },
-  {
-    avatar: "/figma/directory/siddharth-rao.png",
-    status: "RESEARCH MENTOR",
-    dotClass: "bg-[#3e6373]",
-    statusTextClass: "text-muted",
-    bio: "Investigating safety guarantees in multi-agent reinforcement learning environments. Former Axios ML lead.",
-    tags: ["#RL", "#AI-Safety"],
-    domains: ["AI & ML", "Autonomous Systems"],
-  },
-  {
-    avatar: "/figma/directory/pooja-nambiar.png",
-    status: "OPEN TO MENTOR",
-    dotClass: "bg-status-active",
-    statusTextClass: "text-brand",
-    bio: "Working on real-time geospatial marketplace dynamics and fulfillment matchmaking engines. ACM ICPC Regionals alumni.",
-    tags: ["#Geospatial", "#Algorithmic"],
-    domains: ["Product Engineering", "Bioinformatics"],
-  },
-];
-
-const sortOptions = [
-  "Recently active",
-  "Name (A–Z)",
-  "Batch (Newest)",
-  "Batch (Oldest)",
-] as const;
+const sortOptions = ["Batch (Newest)", "Batch (Oldest)", "Name (A–Z)"] as const;
 
 type SortOption = (typeof sortOptions)[number];
+
+type Option = { value: string; count: number };
 
 const PAGE_SIZE = 12;
 
@@ -224,32 +31,78 @@ function getPageItems(current: number, total: number): (number | "gap")[] {
   return items;
 }
 
+/** Distinct values with how often each occurs, most frequent first. */
+function tally(values: (string | null)[]): Option[] {
+  const counts = new Map<string, number>();
+  for (const value of values) {
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
+
+function rank(degree: string): number {
+  const index = DEGREE_ORDER.indexOf(degree);
+  return index === -1 ? DEGREE_ORDER.length : index;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function slugify(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+
+/** Sort by batch year, alumni without one last. */
+function byBatch(direction: 1 | -1) {
+  return (a: PublicAlumnus, b: PublicAlumnus) => {
+    if (a.batch === b.batch) return a.name.localeCompare(b.name);
+    if (a.batch === null) return 1;
+    if (b.batch === null) return -1;
+    return direction * (a.batch - b.batch);
+  };
+}
+
 export default function DirectoryClient({
   alumni,
 }: {
-  alumni: AlumnusItem[];
+  alumni: PublicAlumnus[];
 }) {
-  const baseDirectory = useMemo(
-    () =>
-      alumni.map((alumnus, idx) => ({
-        alumnus,
-        meta: cardPresentations[idx % cardPresentations.length],
-        id: `${alumnus.name}-${idx}`,
-      })),
-    [alumni]
-  );
+  const filters = useMemo(() => {
+    const batches = tally(alumni.map((a) => (a.batch ? String(a.batch) : null)));
+    return {
+      degrees: tally(alumni.map((a) => a.degree)).sort(
+        (a, b) => rank(a.value) - rank(b.value)
+      ),
+      batches: [...batches].sort((a, b) => Number(b.value) - Number(a.value)),
+      branches: tally(alumni.map((a) => a.branch)),
+      cities: tally(alumni.map((a) => a.city)),
+    };
+  }, [alumni]);
+
+  const years = filters.batches.map((b) => Number(b.value));
+  const census = [
+    filters.cities.length > 0 &&
+      plural(filters.cities.length, "CITY", "CITIES"),
+    years.length > 0 &&
+      `${plural(years.length, "BATCH", "BATCHES")} (${
+        years.length > 1
+          ? `${Math.min(...years)}–${Math.max(...years)}`
+          : years[0]
+      })`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [selectedAvailability, setSelectedAvailability] = useState<string[]>(
-    []
-  );
+  const [activeDegree, setActiveDegree] = useState<string | null>(null);
   const [selectedBatches, setSelectedBatches] = useState<string[]>([]);
   const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
   const [selectedCities, setSelectedCities] = useState<string[]>([]);
-  const [selectedDomains, setSelectedDomains] = useState<string[]>([]);
 
-  const [sortBy, setSortBy] = useState<SortOption>("Recently active");
+  const [sortBy, setSortBy] = useState<SortOption>("Batch (Newest)");
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [currentPage, setCurrentPage] = useState(1);
@@ -297,141 +150,72 @@ export default function DirectoryClient({
 
   function handleResetAll() {
     setSearchQuery("");
-    setActiveCategory(null);
-    setSelectedAvailability([]);
+    setActiveDegree(null);
     setSelectedBatches([]);
     setSelectedBranches([]);
     setSelectedCities([]);
-    setSelectedDomains([]);
-    setSortBy("Recently active");
+    setSortBy("Batch (Newest)");
     setCurrentPage(1);
   }
 
   const filteredEntries = useMemo(() => {
-    let entries = baseDirectory;
+    let entries = alumni;
 
     const q = searchQuery.trim().toLowerCase();
     if (q) {
-      entries = entries.filter(({ alumnus, meta }) =>
+      entries = entries.filter((a) =>
         [
-          alumnus.name,
-          alumnus.company,
-          alumnus.role,
-          alumnus.city,
-          alumnus.branch,
-          alumnus.batch,
-          meta.bio,
-          ...meta.tags,
+          a.name,
+          a.company,
+          a.role,
+          a.city,
+          a.branch,
+          a.degree,
+          a.program,
+          a.batch,
+          a.headline,
+          ...a.skills,
         ]
+          .filter(Boolean)
           .join(" ")
           .toLowerCase()
           .includes(q)
       );
     }
 
-    if (activeCategory) {
-      entries = entries.filter(({ alumnus, meta }) => {
-        const text =
-          `${alumnus.role} ${meta.bio} ${meta.tags.join(" ")}`.toLowerCase();
-        if (activeCategory.startsWith("FOUNDERS"))
-          return (
-            text.includes("founder") ||
-            text.includes("cto") ||
-            text.includes("angel")
-          );
-        if (activeCategory.startsWith("RESEARCHERS"))
-          return (
-            text.includes("phd") ||
-            text.includes("research") ||
-            text.includes("ml")
-          );
-        if (activeCategory.startsWith("PRODUCT"))
-          return text.includes("product") || text.includes("design");
-        if (activeCategory.startsWith("DEEP TECH"))
-          return (
-            text.includes("ai") ||
-            text.includes("learning") ||
-            text.includes("systems")
-          );
-        return true;
-      });
-    }
-
-    if (selectedAvailability.length > 0) {
-      entries = entries.filter(({ meta }) => {
-        const s = meta.status.toUpperCase();
-        return selectedAvailability.some((id) => {
-          if (id === "avail-mentor") return s.includes("MENTOR");
-          if (id === "avail-hiring") return s.includes("HIRING");
-          if (id === "avail-angel")
-            return s.includes("ANGEL") || s.includes("ADVISEMENT");
-          return false;
-        });
-      });
+    if (activeDegree) {
+      entries = entries.filter((a) => a.degree === activeDegree);
     }
 
     if (selectedBatches.length > 0) {
-      entries = entries.filter(({ alumnus }) => {
-        const yr = Number.parseInt(alumnus.batch, 10);
-        return selectedBatches.some((id) => {
-          const match = batchFilters.find((b) => b.id === id);
-          return match ? yr >= match.minYear && yr <= match.maxYear : false;
-        });
-      });
+      entries = entries.filter(
+        (a) => a.batch !== null && selectedBatches.includes(String(a.batch))
+      );
     }
 
     if (selectedBranches.length > 0) {
-      entries = entries.filter(({ alumnus }) =>
-        selectedBranches.includes(alumnus.branch)
+      entries = entries.filter(
+        (a) => a.branch !== null && selectedBranches.includes(a.branch)
       );
     }
 
     if (selectedCities.length > 0) {
-      entries = entries.filter(({ alumnus }) =>
-        selectedCities.some((id) => {
-          const city = cityFilters.find((c) => c.id === id);
-          return city
-            ? alumnus.city.toLowerCase().includes(city.match.toLowerCase())
-            : false;
-        })
-      );
-    }
-
-    if (selectedDomains.length > 0) {
-      entries = entries.filter(({ meta }) =>
-        selectedDomains.some((dom) => meta.domains.includes(dom))
+      entries = entries.filter(
+        (a) => a.city !== null && selectedCities.includes(a.city)
       );
     }
 
     if (sortBy === "Name (A–Z)") {
-      return [...entries].sort((a, b) =>
-        a.alumnus.name.localeCompare(b.alumnus.name)
-      );
+      return [...entries].sort((a, b) => a.name.localeCompare(b.name));
     }
-    if (sortBy === "Batch (Newest)") {
-      return [...entries].sort(
-        (a, b) =>
-          Number.parseInt(b.alumnus.batch, 10) -
-          Number.parseInt(a.alumnus.batch, 10)
-      );
-    }
-    if (sortBy === "Batch (Oldest)") {
-      return [...entries].sort(
-        (a, b) =>
-          Number.parseInt(a.alumnus.batch, 10) -
-          Number.parseInt(b.alumnus.batch, 10)
-      );
-    }
-    return entries;
+    return [...entries].sort(byBatch(sortBy === "Batch (Oldest)" ? 1 : -1));
   }, [
-    baseDirectory,
+    alumni,
     searchQuery,
-    activeCategory,
-    selectedAvailability,
+    activeDegree,
     selectedBatches,
     selectedBranches,
     selectedCities,
-    selectedDomains,
     sortBy,
   ]);
 
@@ -474,17 +258,21 @@ export default function DirectoryClient({
 
               <div className="flex flex-wrap items-center gap-[8px] pt-[14px]">
                 <span className="rounded-[2px] border border-border bg-surface px-[9px] pt-[2px] pb-[3.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-foreground">
-                  1,240+ VERIFIED GRADUATES
+                  {plural(alumni.length, "ALUMNUS", "ALUMNI")}
                 </span>
-                <span
-                  className="text-[16px] font-normal leading-[24px] text-border"
-                  aria-hidden="true"
-                >
-                  /
-                </span>
-                <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
-                  18 CITIES · 6 BATCHES (2015–2025)
-                </span>
+                {census && (
+                  <>
+                    <span
+                      className="text-[16px] font-normal leading-[24px] text-border"
+                      aria-hidden="true"
+                    >
+                      /
+                    </span>
+                    <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
+                      {census}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -527,32 +315,34 @@ export default function DirectoryClient({
                 </span>
               </div>
 
-              <div className="flex items-center gap-[8px] overflow-x-auto pt-[12px]">
-                <span className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
-                  INDEX:
-                </span>
-                {quickCategories.map((cat) => {
-                  const isActive = activeCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => {
-                        setCurrentPage(1);
-                        setActiveCategory(isActive ? null : cat);
-                      }}
-                      className={`shrink-0 cursor-pointer whitespace-nowrap rounded-[2px] border px-[11px] pt-[4px] pb-[5.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                        isActive
-                          ? "border-accent bg-accent text-white"
-                          : "border-border bg-surface text-foreground hover:border-foreground"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
-              </div>
+              {filters.degrees.length > 0 && (
+                <div className="flex items-center gap-[8px] overflow-x-auto pt-[12px]">
+                  <span className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
+                    INDEX:
+                  </span>
+                  {filters.degrees.map(({ value, count }) => {
+                    const isActive = activeDegree === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          setCurrentPage(1);
+                          setActiveDegree(isActive ? null : value);
+                        }}
+                        className={`shrink-0 cursor-pointer whitespace-nowrap rounded-[2px] border px-[11px] pt-[4px] pb-[5.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                          isActive
+                            ? "border-accent bg-accent text-white"
+                            : "border-border bg-surface text-foreground hover:border-foreground"
+                        }`}
+                      >
+                        {value} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -590,239 +380,162 @@ export default function DirectoryClient({
                 </button>
               </div>
 
-              {/* Group 1: AVAILABILITY */}
-              <div className="pt-[27px]">
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className="mb-[12px] p-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
-                    AVAILABILITY
-                  </legend>
-                  <div className="space-y-[8px]">
-                    {availabilityFilters.map((item) => {
-                      const checked = selectedAvailability.includes(item.id);
-                      return (
-                        <label
-                          key={item.id}
-                          htmlFor={item.id}
-                          className="flex cursor-pointer items-center gap-[10px]"
-                        >
-                          <input
-                            id={item.id}
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
+              {/* Group 1: BATCH YEAR */}
+              {filters.batches.length > 0 && (
+                <div className="pt-[27px]">
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className="mb-[12px] p-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
+                      BATCH YEAR
+                    </legend>
+                    <div className="space-y-[8px]">
+                      {filters.batches.map(({ value, count }) => {
+                        const id = `batch-${value}`;
+                        const checked = selectedBatches.includes(value);
+                        return (
+                          <div
+                            key={value}
+                            className="flex items-center justify-between gap-[8px]"
+                          >
+                            <label
+                              htmlFor={id}
+                              className="flex cursor-pointer items-center gap-[10px]"
+                            >
+                              <input
+                                id={id}
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  toggleArrayValue(
+                                    selectedBatches,
+                                    setSelectedBatches,
+                                    value
+                                  )
+                                }
+                                className="size-[16px] shrink-0 cursor-pointer rounded-[2.5px] border border-[#767676] bg-white accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                              />
+                              <span
+                                className={`text-[13px] leading-[18.85px] tracking-[0.065px] ${
+                                  checked
+                                    ? "font-medium text-foreground"
+                                    : "font-normal text-muted"
+                                }`}
+                              >
+                                {value}
+                              </span>
+                            </label>
+                            <span
+                              className={`text-[11px] leading-[13.2px] tracking-[0.88px] ${
+                                checked
+                                  ? "font-medium text-foreground"
+                                  : "font-semibold text-muted"
+                              }`}
+                            >
+                              {count}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+              )}
+
+              {/* Group 2: BRANCH (B.Tech) */}
+              {filters.branches.length > 0 && (
+                <div className="pt-[27px]">
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className="mb-[12px] p-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
+                      B.TECH BRANCH
+                    </legend>
+                    <div className="flex flex-wrap gap-[6px]">
+                      {filters.branches.map(({ value }) => {
+                        const isActive = selectedBranches.includes(value);
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() =>
                               toggleArrayValue(
-                                selectedAvailability,
-                                setSelectedAvailability,
-                                item.id
+                                selectedBranches,
+                                setSelectedBranches,
+                                value
                               )
                             }
-                            className="size-[16px] shrink-0 cursor-pointer rounded-[2.5px] border border-[#767676] bg-white accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                          />
-                          <span className="flex items-center gap-[6px]">
-                            {item.hasActiveDot && (
+                            className={`cursor-pointer rounded-[2px] border px-[11px] pt-[4px] pb-[5.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                              isActive
+                                ? "border-accent bg-accent text-white"
+                                : "border-border bg-surface text-foreground hover:border-foreground"
+                            }`}
+                          >
+                            {value}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+              )}
+
+              {/* Group 3: PRIMARY HUB / CITY */}
+              {filters.cities.length > 0 && (
+                <div className="pt-[27px]">
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className="mb-[12px] p-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
+                      PRIMARY HUB / CITY
+                    </legend>
+                    <div className="space-y-[8px]">
+                      {filters.cities
+                        .slice(0, MAX_CITY_FILTERS)
+                        .map(({ value, count }) => {
+                          const id = `city-${slugify(value)}`;
+                          const checked = selectedCities.includes(value);
+                          return (
+                            <div
+                              key={value}
+                              className="flex items-center justify-between gap-[8px]"
+                            >
+                              <label
+                                htmlFor={id}
+                                className="flex cursor-pointer items-center gap-[10px]"
+                              >
+                                <input
+                                  id={id}
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleArrayValue(
+                                      selectedCities,
+                                      setSelectedCities,
+                                      value
+                                    )
+                                  }
+                                  className="size-[16px] shrink-0 cursor-pointer rounded-[2.5px] border border-[#767676] bg-white accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                />
+                                <span
+                                  className={`text-[13px] leading-[18.85px] tracking-[0.065px] ${
+                                    checked
+                                      ? "font-medium text-foreground"
+                                      : "font-normal text-muted"
+                                  }`}
+                                >
+                                  {value}
+                                </span>
+                              </label>
                               <span
-                                className="size-[8px] shrink-0 rounded-[12px] bg-status-active"
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span
-                              className={`text-[13px] leading-[18.85px] tracking-[0.065px] ${
-                                checked
-                                  ? "font-normal text-foreground"
-                                  : "font-normal text-muted"
-                              }`}
-                            >
-                              {item.label}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              </div>
-
-              {/* Group 2: BATCH YEAR */}
-              <div className="pt-[27px]">
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className="mb-[12px] p-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
-                    BATCH YEAR
-                  </legend>
-                  <div className="space-y-[8px]">
-                    {batchFilters.map((item) => {
-                      const checked = selectedBatches.includes(item.id);
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-[8px]"
-                        >
-                          <label
-                            htmlFor={item.id}
-                            className="flex cursor-pointer items-center gap-[10px]"
-                          >
-                            <input
-                              id={item.id}
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() =>
-                                toggleArrayValue(
-                                  selectedBatches,
-                                  setSelectedBatches,
-                                  item.id
-                                )
-                              }
-                              className="size-[16px] shrink-0 cursor-pointer rounded-[2.5px] border border-[#767676] bg-white accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                            />
-                            <span
-                              className={`text-[13px] leading-[18.85px] tracking-[0.065px] ${
-                                checked
-                                  ? "font-medium text-foreground"
-                                  : "font-normal text-muted"
-                              }`}
-                            >
-                              {item.label}
-                            </span>
-                          </label>
-                          <span
-                            className={`text-[11px] leading-[13.2px] tracking-[0.88px] ${
-                              checked
-                                ? "font-medium text-foreground"
-                                : "font-semibold text-muted"
-                            }`}
-                          >
-                            {item.count}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              </div>
-
-              {/* Group 3: BRANCH / DEGREE */}
-              <div className="pt-[27px]">
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className="mb-[12px] p-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
-                    BRANCH / DEGREE
-                  </legend>
-                  <div className="flex flex-wrap gap-[6px]">
-                    {branchFilters.map((b) => {
-                      const isActive = selectedBranches.includes(b.label);
-                      return (
-                        <button
-                          key={b.label}
-                          type="button"
-                          aria-pressed={isActive}
-                          onClick={() =>
-                            toggleArrayValue(
-                              selectedBranches,
-                              setSelectedBranches,
-                              b.label
-                            )
-                          }
-                          className={`cursor-pointer rounded-[2px] border px-[11px] pt-[4px] pb-[5.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                            isActive
-                              ? "border-accent bg-accent text-white"
-                              : "border-border bg-surface text-foreground hover:border-foreground"
-                          }`}
-                        >
-                          {b.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              </div>
-
-              {/* Group 4: PRIMARY HUB / CITY */}
-              <div className="pt-[27px]">
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className="mb-[12px] p-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
-                    PRIMARY HUB / CITY
-                  </legend>
-                  <div className="space-y-[8px]">
-                    {cityFilters.map((item) => {
-                      const checked = selectedCities.includes(item.id);
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-[8px]"
-                        >
-                          <label
-                            htmlFor={item.id}
-                            className="flex cursor-pointer items-center gap-[10px]"
-                          >
-                            <input
-                              id={item.id}
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() =>
-                                toggleArrayValue(
-                                  selectedCities,
-                                  setSelectedCities,
-                                  item.id
-                                )
-                              }
-                              className="size-[16px] shrink-0 cursor-pointer rounded-[2.5px] border border-[#767676] bg-white accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                            />
-                            <span
-                              className={`text-[13px] leading-[18.85px] tracking-[0.065px] ${
-                                checked
-                                  ? "font-medium text-foreground"
-                                  : "font-normal text-muted"
-                              }`}
-                            >
-                              {item.label}
-                            </span>
-                          </label>
-                          <span
-                            className={`text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] ${
-                              checked ? "text-foreground" : "text-muted"
-                            }`}
-                          >
-                            {item.count}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              </div>
-
-              {/* Group 5: DOMAIN & PRACTICE */}
-              <div className="pt-[35px]">
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className="mb-[12px] p-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-muted">
-                    DOMAIN &amp; PRACTICE
-                  </legend>
-                  <div className="flex flex-wrap gap-[6px]">
-                    {domainTags.map((tag) => {
-                      const isActive = selectedDomains.includes(tag);
-                      return (
-                        <button
-                          key={tag}
-                          type="button"
-                          aria-pressed={isActive}
-                          onClick={() =>
-                            toggleArrayValue(
-                              selectedDomains,
-                              setSelectedDomains,
-                              tag
-                            )
-                          }
-                          className={`cursor-pointer rounded-[2px] border px-[9px] pt-[2px] pb-[3.19px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                            isActive
-                              ? "border-accent bg-accent text-white"
-                              : "border-border bg-surface text-foreground hover:border-foreground"
-                          }`}
-                        >
-                          {tag}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              </div>
+                                className={`text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] ${
+                                  checked ? "text-foreground" : "text-muted"
+                                }`}
+                              >
+                                {count}
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </fieldset>
+                </div>
+              )}
             </div>
           </aside>
 
@@ -952,7 +665,16 @@ export default function DirectoryClient({
             </div>
 
             {/* Directory Grid / List */}
-            {displayedEntries.length === 0 ? (
+            {alumni.length === 0 ? (
+              <div className="mb-[40px] flex flex-col items-center justify-center gap-3 rounded-[2px] border border-border bg-surface p-10 text-center">
+                <p className="font-serif text-[22px] font-medium text-foreground">
+                  The directory is being compiled.
+                </p>
+                <p className="text-[13px] text-muted">
+                  Alumni profiles appear here as they are added.
+                </p>
+              </div>
+            ) : displayedEntries.length === 0 ? (
               <div className="mb-[40px] flex flex-col items-center justify-center gap-3 rounded-[2px] border border-border bg-surface p-10 text-center">
                 <p className="font-serif text-[22px] font-medium text-foreground">
                   No alumni records match those filters.
@@ -974,80 +696,79 @@ export default function DirectoryClient({
                   viewMode === "grid" ? "md:grid-cols-2" : ""
                 }`}
               >
-                {displayedEntries.map(({ alumnus: a, meta, id }, i) => (
-                  <article
-                    key={id}
-                    className="flex flex-col justify-between rounded-[2px] border border-border bg-background p-[21px]"
-                  >
-                    <div className="flex flex-col gap-[16px] pb-[16px]">
-                      <div className="flex items-start gap-[16px]">
-                        <div className="relative size-[80px] shrink-0 overflow-hidden rounded-[2px] border border-border bg-surface">
-                          <Image
-                            src={meta.avatar}
-                            alt={a.name}
-                            fill
-                            priority={i < 4}
-                            sizes="80px"
-                            className="object-cover"
-                          />
+                {displayedEntries.map((a) => {
+                  const kicker = [cohortLabel(a), a.city]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const position = currentPosition(a);
+                  return (
+                    <article
+                      key={a.id}
+                      className="flex flex-col justify-between rounded-[2px] border border-border bg-background p-[21px]"
+                    >
+                      <div className="flex flex-col gap-[16px] pb-[16px]">
+                        <div className="flex items-start gap-[16px]">
                           <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 bg-white mix-blend-saturation"
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="pb-[4px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
-                            ’{a.batch.slice(-2)} {a.branch} ·{" "}
-                            {a.city.toUpperCase()}
-                          </div>
-                          <h2 className="truncate font-serif text-[22px] font-medium leading-[28.6px] text-foreground">
-                            {a.name}
-                          </h2>
-                          <p className="truncate pt-[2px] text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
-                            {a.role} @ {a.company}
-                          </p>
-                          <div className="flex items-center gap-[6px] pt-[8px]">
-                            <span
-                              className={`size-[6px] shrink-0 rounded-[12px] ${meta.dotClass}`}
-                              aria-hidden="true"
-                            />
-                            <span
-                              className={`text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] ${meta.statusTextClass}`}
-                            >
-                              {meta.status}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="border-t border-border-60 pt-[13px]">
-                        <p className="line-clamp-2 text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
-                          {meta.bio}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-[8px] border-t border-border pt-[12px]">
-                      <div className="flex flex-wrap items-center gap-[6px]">
-                        {meta.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-[2px] border border-border bg-surface px-[7px] pt-[2px] pb-[3.19px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] text-muted"
+                            className="flex size-[80px] shrink-0 items-center justify-center rounded-[2px] border border-border bg-surface font-serif text-[28px] font-medium text-muted"
                           >
-                            {tag}
-                          </span>
-                        ))}
+                            {initials(a.name)}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            {kicker && (
+                              <div className="pb-[4px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
+                                {kicker}
+                              </div>
+                            )}
+                            <h2 className="truncate font-serif text-[22px] font-medium leading-[28.6px] text-foreground">
+                              {a.name}
+                            </h2>
+                            {position && (
+                              <p className="truncate pt-[2px] text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
+                                {position}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {a.headline && (
+                          <div className="border-t border-border-60 pt-[13px]">
+                            <p className="line-clamp-2 text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
+                              {a.headline}
+                            </p>
+                          </div>
+                        )}
                       </div>
-                      <Link
-                        href="/login"
-                        className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-foreground transition-colors hover:text-accent"
-                      >
-                        PROFILE →
-                      </Link>
-                    </div>
-                  </article>
-                ))}
+
+                      {(a.skills.length > 0 || a.linkedinUrl) && (
+                        <div className="flex items-center justify-between gap-[8px] border-t border-border pt-[12px]">
+                          <div className="flex flex-wrap items-center gap-[6px]">
+                            {a.skills.map((skill) => (
+                              <span
+                                key={skill}
+                                className="rounded-[2px] border border-border bg-surface px-[7px] pt-[2px] pb-[3.19px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] text-muted"
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                          {a.linkedinUrl && (
+                            <a
+                              href={a.linkedinUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${a.name} on LinkedIn (opens in a new tab)`}
+                              className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-foreground transition-colors hover:text-accent"
+                            >
+                              LINKEDIN ↗
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
             )}
 
@@ -1123,14 +844,14 @@ export default function DirectoryClient({
             <div className="pt-[32px]">
               <div className="flex flex-col justify-between gap-[16px] border-t border-border-40 pt-[17px] sm:flex-row sm:items-center">
                 <p className="max-w-[749px] text-[13px] italic font-normal leading-[18.85px] tracking-[0.065px] text-muted">
-                  Ledger records are synchronised bi-weekly through the IIIT
-                  Lucknow Registrar and Student Technical Council verification
-                  vaults.
+                  The directory lists alumni who agreed to be included through
+                  the alumni form, with details from their public LinkedIn
+                  profiles.
                 </p>
                 <span className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-accent">
-                  VERIFIED
+                  OPT-IN
                   <br />
-                  REPOSITORY
+                  REGISTER
                 </span>
               </div>
             </div>

@@ -1,0 +1,109 @@
+import mongoose, { Schema, Model } from "mongoose";
+
+/**
+ * An alumni profile. The LinkedIn scraper (`scraper/`) creates and refreshes
+ * these from the alumni spreadsheets; see scraper/README.md for each field.
+ */
+export interface IAlumnus {
+  linkedinSlug?: string;
+  linkedinUrl?: string;
+  name: string;
+  headline?: string;
+  about?: string;
+  location?: string;
+  city?: string;
+  role?: string;
+  company?: string;
+  batch?: number;
+  degree?: string;
+  program?: string;
+  branch?: string;
+  experience?: {
+    title?: string;
+    company?: string;
+    employmentType?: string;
+    startDate?: string;
+    endDate?: string;
+    current?: boolean;
+    location?: string;
+    workplaceType?: string;
+    description?: string;
+  }[];
+  education?: {
+    school?: string;
+    degree?: string;
+    fieldOfStudy?: string;
+    startYear?: number;
+    endYear?: number;
+    grade?: string;
+    isIiitl?: boolean;
+  }[];
+  skills?: string[];
+  iiitlEducationFound?: boolean;
+  verificationStatus: "pending" | "approved" | "claimed" | "rejected";
+  source?: string;
+  linkedinFetchedAt?: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+const AlumnusSchema = new Schema<IAlumnus>(
+  {
+    // Matches the scraper's index on this field.
+    linkedinSlug: { type: String, unique: true, sparse: true },
+    linkedinUrl: String,
+    name: { type: String, required: true },
+    headline: String,
+    about: String,
+    location: String,
+    city: String,
+    role: String,
+    company: String,
+    batch: Number,
+    degree: String,
+    program: String,
+    branch: String,
+    experience: [
+      {
+        _id: false,
+        title: String,
+        company: String,
+        employmentType: String,
+        startDate: String,
+        endDate: String,
+        current: Boolean,
+        location: String,
+        workplaceType: String,
+        description: String,
+      },
+    ],
+    education: [
+      {
+        _id: false,
+        school: String,
+        degree: String,
+        fieldOfStudy: String,
+        startYear: Number,
+        endYear: Number,
+        grade: String,
+        isIiitl: Boolean,
+      },
+    ],
+    skills: [String],
+    iiitlEducationFound: Boolean,
+    verificationStatus: {
+      type: String,
+      enum: ["pending", "approved", "claimed", "rejected"],
+      default: "pending",
+      index: true,
+    },
+    source: String,
+    linkedinFetchedAt: Date,
+  },
+  { collection: "alumni", timestamps: true }
+);
+
+const Alumnus: Model<IAlumnus> =
+  mongoose.models.Alumnus || mongoose.model<IAlumnus>("Alumnus", AlumnusSchema);
+
+export default Alumnus;

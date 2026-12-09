@@ -30,8 +30,8 @@ const ledgerRows = [
     type: "text" as const,
   },
   {
-    label: "REGISTRY SIZE",
-    value: "1,240+ Verified Alumni",
+    label: "REGISTRY",
+    value: "Opt-in, via the alumni form",
     type: "highlight" as const,
   },
   {

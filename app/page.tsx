@@ -1,12 +1,14 @@
 import Link from "next/link";
 import Image from "next/image";
-import { events, news, featuredAlumni } from "@/lib/data";
+import { events, news } from "@/lib/data";
+import { getSpotlightAlumni } from "@/lib/alumni";
+import { cohortLabel, initials } from "@/lib/alumni-display";
 
 const indexArchiveRows = [
   {
     num: "01",
     title: "Alumni Directory",
-    subtitle: "1,240+ verified graduates across 14 countries",
+    subtitle: "Find alumni by batch, branch, company and city",
     href: "/directory",
   },
   {
@@ -56,32 +58,7 @@ const missionPillars = [
   },
 ];
 
-const spotlightPortraits = [
-  {
-    src: "/figma/aarav-mehta.png",
-    accentColor: "text-accent",
-    bio: "Specializing in geometric deep learning and robotic vision.",
-    cityLabel: "ZURICH, CH",
-  },
-  {
-    src: "/figma/ananya-sharma.png",
-    accentColor: "text-brand",
-    bio: "Designing collaboration workflows for 10M+ daily engineers.",
-    cityLabel: "SYDNEY, AU",
-  },
-  {
-    src: "/figma/rohan-varma.png",
-    accentColor: "text-accent",
-    bio: "Building distributed data pipelines; raised $4.2M Series Seed.",
-    cityLabel: "SAN FRANCISCO, US",
-  },
-  {
-    src: "/figma/pooja-nambiar.png",
-    accentColor: "text-brand",
-    bio: "Working on low-latency systems and Android core infrastructure.",
-    cityLabel: "BENGALURU, IN",
-  },
-];
+const spotlightAccents = ["text-accent", "text-brand"];
 
 const eventStyles = [
   {
@@ -129,7 +106,8 @@ function formatLongDate(isoDate: string) {
     .toUpperCase();
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const spotlight = await getSpotlightAlumni();
   const leadNews = news[0];
   const secondaryNews = news.slice(1, 3);
 
@@ -414,92 +392,93 @@ export default function HomePage() {
       </section>
 
       {/* SECTION 4: ALUMNI SPOTLIGHT (ASYMMETRIC PORTRAIT STRIP) */}
-      <section className="border-b border-border bg-background pt-[64px] pb-[65px]">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-[32px] px-6 lg:px-[48px]">
-          <div className="flex flex-col justify-between gap-[24px] border-b border-border pt-[6px] pb-[17px] lg:flex-row lg:items-end">
-            <div className="flex flex-col gap-[8px]">
-              <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-accent">
-                COHORT IN FOCUS
-              </span>
-              <h2 className="font-serif text-[34px] font-normal leading-[1.2] tracking-[-0.6px] text-foreground sm:text-[40px] sm:leading-[48px]">
-                Alumni doing remarkable work
-              </h2>
+      {spotlight.length > 0 && (
+        <section className="border-b border-border bg-background pt-[64px] pb-[65px]">
+          <div className="mx-auto flex max-w-[1280px] flex-col gap-[32px] px-6 lg:px-[48px]">
+            <div className="flex flex-col justify-between gap-[24px] border-b border-border pt-[6px] pb-[17px] lg:flex-row lg:items-end">
+              <div className="flex flex-col gap-[8px]">
+                <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-accent">
+                  COHORT IN FOCUS
+                </span>
+                <h2 className="font-serif text-[34px] font-normal leading-[1.2] tracking-[-0.6px] text-foreground sm:text-[40px] sm:leading-[48px]">
+                  Alumni doing remarkable work
+                </h2>
+              </div>
+
+              <p className="max-w-[448px] text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
+                A glimpse into where IIIT Lucknow graduates build today, drawn
+                from the alumni directory.
+              </p>
             </div>
 
-            <p className="max-w-[448px] text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
-              A glimpse into where IIIT Lucknow graduates build today —
-              spanning foundational AI, distributed systems, and consumer
-              technology.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-[24px] sm:grid-cols-2 lg:grid-cols-4">
-            {featuredAlumni.map((a, idx) => {
-              const portrait =
-                spotlightPortraits[idx] ?? spotlightPortraits[0];
-              return (
-                <article
-                  key={a.name}
-                  className="flex flex-col overflow-hidden rounded-[4px] border border-border bg-background"
-                >
-                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-surface">
-                    <Image
-                      src={portrait.src}
-                      alt={a.name}
-                      fill
-                      sizes="(min-width: 1024px) 278px, (min-width: 640px) 50vw, 100vw"
-                      className="object-cover"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 bg-white mix-blend-saturation"
-                    />
-                    <div className="absolute top-[12px] left-[12px] rounded-[2px] border border-border bg-background-95 px-[9px] pt-[9px] pb-[7px]">
-                      <span className="block text-[11px] font-semibold leading-[13.2px] tracking-[1.1px] text-foreground">
-                        ’{a.batch.slice(-2)} {a.branch}
+            <div className="grid grid-cols-1 gap-[24px] sm:grid-cols-2 lg:grid-cols-4">
+              {spotlight.map((a, idx) => {
+                const cohort = cohortLabel(a);
+                return (
+                  <article
+                    key={a.id}
+                    className="flex flex-col overflow-hidden rounded-[4px] border border-border bg-background"
+                  >
+                    <div className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden bg-surface">
+                      <span
+                        aria-hidden="true"
+                        className="font-serif text-[72px] font-normal leading-none tracking-[-1px] text-muted"
+                      >
+                        {initials(a.name)}
                       </span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-1 flex-col justify-between border-t border-border px-[20px] pt-[21px] pb-[20px]">
-                    <div className="flex flex-col gap-px">
-                      <h3 className="font-serif text-[22px] font-medium leading-[28.6px] text-foreground">
-                        {a.name}
-                      </h3>
-                      <p
-                        className={`pb-[0.84px] text-[13px] font-medium leading-[18.85px] tracking-[0.065px] ${portrait.accentColor}`}
-                      >
-                        {a.role} · {a.company}
-                      </p>
-                      <p className="pt-[10.44px] text-[13px] font-normal leading-[17.88px] tracking-[0.065px] text-muted">
-                        {portrait.bio}
-                      </p>
+                      {cohort && (
+                        <div className="absolute top-[12px] left-[12px] rounded-[2px] border border-border bg-background-95 px-[9px] pt-[9px] pb-[7px]">
+                          <span className="block text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-foreground">
+                            {cohort}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="pt-[16px]">
-                      <Link
-                        href="/directory"
-                        className="group flex items-center justify-between border-t border-border-60 pt-[17px]"
-                      >
-                        <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted transition-colors group-hover:text-foreground">
-                          {a.city.toUpperCase()}
-                        </span>
-                        <Image
-                          src="/figma/icon-arrow-sm.svg"
-                          alt=""
-                          width={16}
-                          height={16}
-                          className="size-[16px] shrink-0"
-                        />
-                      </Link>
+                    <div className="flex flex-1 flex-col justify-between border-t border-border px-[20px] pt-[21px] pb-[20px]">
+                      <div className="flex flex-col gap-px">
+                        <h3 className="font-serif text-[22px] font-medium leading-[28.6px] text-foreground">
+                          {a.name}
+                        </h3>
+                        <p
+                          className={`pb-[0.84px] text-[13px] font-medium leading-[18.85px] tracking-[0.065px] ${
+                            spotlightAccents[idx % spotlightAccents.length]
+                          }`}
+                        >
+                          {a.role} · {a.company}
+                        </p>
+                        {a.headline && (
+                          <p className="line-clamp-3 pt-[10.44px] text-[13px] font-normal leading-[17.88px] tracking-[0.065px] text-muted">
+                            {a.headline}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="pt-[16px]">
+                        <Link
+                          href="/directory"
+                          className="group flex items-center justify-between border-t border-border-60 pt-[17px]"
+                        >
+                          <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted transition-colors group-hover:text-foreground">
+                            {a.city ?? "Alumni directory"}
+                          </span>
+                          <Image
+                            src="/figma/icon-arrow-sm.svg"
+                            alt=""
+                            width={16}
+                            height={16}
+                            className="size-[16px] shrink-0"
+                          />
+                        </Link>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
+                  </article>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* SECTION 5: FROM THE DESK (NEWSPAPER-STYLE NEWS) */}
       <section className="border-b border-border bg-background pt-[64px] pb-[65px]">
