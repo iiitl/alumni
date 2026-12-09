@@ -5,24 +5,28 @@ import { limit, type RateLimitConfig } from "@/lib/ratelimit";
 /**
  * Site-wide limits per client IP, as a backstop under everything the app
  * serves. The sensitive flows (sign-in, registration, email verification)
- * keep their own tighter limits per address and per account; these only stop
- * one source from hammering the site as a whole. They are generous on
- * purpose: a whole campus can sit behind a single IP address.
+ * keep their own tighter limits per address and per account, counted in
+ * Redis; these only stop one source from hammering the site as a whole. They
+ * are generous on purpose: a whole campus can sit behind a single IP address.
+ *
+ * All of them are counted in this server's memory, not in Redis. A backstop
+ * doesn't need an exact count across instances, and this way ordinary traffic
+ * costs no Redis commands, adds no network call to every request, and can't
+ * be used to fill Redis with one key per address.
  */
 const LIMITS = {
   /** Auth.js endpoints: Google's sign-in callback, direct password sign-ins. */
-  auth: { maxRequests: 60, window: "1 m" },
+  auth: { maxRequests: 60, window: "1 m", store: "local" },
   /** Every other API route. */
-  api: { maxRequests: 60, window: "1 m" },
+  api: { maxRequests: 60, window: "1 m", store: "local" },
   /** Form posts and Server Actions: sign-in, registration, sign-out. */
-  action: { maxRequests: 120, window: "1 m" },
+  action: { maxRequests: 120, window: "1 m", store: "local" },
   /**
    * Page loads. One visit to a page is about 20 requests here, because the
    * router prefetches every link on screen, and those can't be told apart
    * from real page loads safely: a request that only claims to be a prefetch
    * still renders the whole page. So this allows roughly 150 page views a
-   * minute per address. Counted in memory, since it is by far the busiest
-   * bucket and a rough count is enough to stop a flood.
+   * minute per address.
    */
   page: { maxRequests: 3000, window: "1 m", store: "local" },
 } satisfies Record<string, RateLimitConfig>;

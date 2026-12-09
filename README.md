@@ -112,7 +112,7 @@ alumni/
 
 ## Security
 
-- **Rate limits.** `proxy.ts` limits every request per client IP (pages, API routes, form posts). Sign-in, registration and email verification have tighter limits of their own, per IP and per account, next to the code they protect. The counters live in Upstash Redis; see `lib/ratelimit.ts`. New API routes that write should also be wrapped in `withRateLimit` (`lib/with-ratelimit.ts`).
+- **Rate limits.** `proxy.ts` limits every request per client IP (pages, API routes, form posts), counted in each server's memory as a backstop. Sign-in, registration and email verification have tighter limits of their own, per IP and per account, next to the code they protect; those are counted in Upstash Redis so they hold across server instances (`lib/ratelimit.ts`). New API routes that write should also be wrapped in `withRateLimit` (`lib/with-ratelimit.ts`).
 - **Client IP.** Limits trust the address reported by Vercel, or elsewhere the last `X-Forwarded-For` entry, so a self-hosted copy must run behind a reverse proxy that sets that header (`lib/client-ip.ts`).
 - **Admins.** Admin pages and `/api/admin` routes are open only to signed-in members listed in `ADMIN_EMAILS`. Check with `getAdmin()` from `lib/admin.ts` in every admin page, action and route; never trust a request header for identity.
 - **Sign-up.** A verification link alone doesn't create an account: the page it opens asks for the password chosen at registration, so nobody can register someone else's address and have a stray click finish it.
