@@ -76,6 +76,11 @@ const badgeColorByTone: Record<LedgerEventRow["badgeTone"], string> = {
   muted: "text-muted",
 };
 
+function gatheringCountLabel(count: number, scheduled: boolean) {
+  const noun = count === 1 ? "GATHERING" : "GATHERINGS";
+  return `${count} ${noun}${scheduled ? " SCHEDULED" : ""}`;
+}
+
 function MonthLedgerSection({
   monthLabel,
   countLabel,
@@ -240,7 +245,7 @@ export default function EventsClient({ events }: { events: EventItem[] }) {
     () => [
       {
         dayMonth: "24 MAY",
-        weekday: "SATURDAY",
+        weekday: "SUNDAY",
         badge: firesideEvent.type.toUpperCase(),
         badgeTone: "brand",
         category: "City Meetups",
@@ -274,7 +279,7 @@ export default function EventsClient({ events }: { events: EventItem[] }) {
         statusTopTone: "brand",
         statusSub: "PST Local Time",
         ctaLabel: "RSVP (24 Going)",
-        href: `/events/${firesideEvent.slug}`,
+        href: "/events/sf-bay-area-spring-mixer-2026",
       },
       {
         dayMonth: "08 MAY",
@@ -293,10 +298,10 @@ export default function EventsClient({ events }: { events: EventItem[] }) {
         statusTopTone: "muted",
         statusSub: "Public stream",
         ctaLabel: "Add to Calendar",
-        href: `/events/${featuredEvent.slug}`,
+        href: "/events/systems-engineering-at-scale",
       },
     ],
-    [featuredEvent.slug, firesideEvent.slug, firesideEvent.title, firesideEvent.type]
+    [firesideEvent.slug, firesideEvent.title, firesideEvent.type]
   );
 
   const aprilSchedule: LedgerEventRow[] = useMemo(
@@ -337,10 +342,10 @@ export default function EventsClient({ events }: { events: EventItem[] }) {
         statusTopTone: "brand",
         statusSub: "8 seats left",
         ctaLabel: "RSVP (42 Going)",
-        href: `/events/${firesideEvent.slug}`,
+        href: "/events/delhi-ncr-spring-dinner-2026",
       },
     ],
-    [firesideEvent.slug, researchWebinarEvent.slug, researchWebinarEvent.type]
+    [researchWebinarEvent.slug, researchWebinarEvent.type]
   );
 
   const filteredMay = useMemo(() => {
@@ -589,25 +594,19 @@ export default function EventsClient({ events }: { events: EventItem[] }) {
           <section className="flex flex-col gap-[48px] pt-[24px]">
             <MonthLedgerSection
               monthLabel="INDEX // MAY 2026"
-              countLabel={
+              countLabel={gatheringCountLabel(
+                filteredMay.length,
                 activeTab === "Upcoming"
-                  ? "4 GATHERINGS SCHEDULED"
-                  : `${filteredMay.length} ${
-                      filteredMay.length === 1 ? "GATHERING" : "GATHERINGS"
-                    }`
-              }
+              )}
               sectionCode="SECTION 05-A"
               rows={filteredMay}
             />
             <MonthLedgerSection
               monthLabel="INDEX // APRIL 2026"
-              countLabel={
+              countLabel={gatheringCountLabel(
+                filteredApril.length,
                 activeTab === "Upcoming"
-                  ? "3 GATHERINGS SCHEDULED"
-                  : `${filteredApril.length} ${
-                      filteredApril.length === 1 ? "GATHERING" : "GATHERINGS"
-                    }`
-              }
+              )}
               sectionCode="SECTION 04-B"
               rows={filteredApril}
             />

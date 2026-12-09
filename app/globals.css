@@ -26,6 +26,7 @@
   --brand-50: #edeae1;
   --accent: #a33b2a;
   --accent-600: #a33b2a;
+  --accent-200: #e89e90;
   --status-active: #059669;
 }
 
@@ -58,6 +59,7 @@
   --color-brand-50: var(--brand-50);
   --color-accent: var(--accent);
   --color-accent-600: var(--accent-600);
+  --color-accent-200: var(--accent-200);
   --color-status-active: var(--status-active);
 
   /* Font families */

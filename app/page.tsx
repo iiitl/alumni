@@ -348,7 +348,7 @@ export default function HomePage() {
           </div>
 
           <div className="overflow-hidden rounded-[4px] border border-border bg-background">
-            {events.map((e, idx) => {
+            {events.slice(0, 3).map((e, idx) => {
               const style = eventStyles[idx] ?? eventStyles[1];
               return (
                 <Link

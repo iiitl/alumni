@@ -30,6 +30,29 @@ type DispatchStory = {
   thumbnailAlt: string;
 };
 
+const archiveEntries = [
+  {
+    title: "The Story of the Founding Batch: 2015–2019",
+    meta: "OCT 2025 · RETROSPECTIVE · 8 MIN",
+    href: "/news/founding-batch-story",
+  },
+  {
+    title: "How Axios Grew from a Dorm Project to Institute Society",
+    meta: "AUG 2025 · ESSAY · 6 MIN",
+    href: "/news/how-axios-grew",
+  },
+  {
+    title: "Building Open-Source Infrastructure in College",
+    meta: "MAY 2025 · OP-ED · 4 MIN",
+    href: "/news/open-source-infrastructure-in-college",
+  },
+  {
+    title: "Reflections on the First Decade of IIIT Lucknow",
+    meta: "DEC 2024 · CHRONICLE · 11 MIN",
+    href: "/news/first-decade-of-iiit-lucknow",
+  },
+];
+
 export default function NewsClient({ news }: { news: NewsItem[] }) {
   const leadStory = news[0];
   const foundersStory = news[1];
@@ -81,7 +104,7 @@ export default function NewsClient({ news }: { news: NewsItem[] }) {
           "Research on multi-agent reinforcement learning, formal compiler verification, and geometric deep learning authored by alumni at ETH Zurich, DeepMind, and Carnegie…",
         author: "By Dr. Aarav Mehta ('18 CSE)",
         readTime: "7 min read",
-        href: `/news/${leadStory.slug}`,
+        href: "/news/neurips-icml-2026-papers",
         thumbnail: null,
         thumbnailAlt: "Researcher portrait",
       },
@@ -97,39 +120,13 @@ export default function NewsClient({ news }: { news: NewsItem[] }) {
           "The 4,000 sq ft research wing features dedicated FPGA testbenches, GPU workstations, and an open hardware bay funded through alumni and departmental…",
         author: "By Axios Technical Society",
         readTime: "4 min read",
-        href: `/news/${leadStory.slug}`,
+        href: "/news/campus-innovation-lab",
         thumbnail: "/figma/news/campus-fab-lab.png",
         thumbnailAlt:
           "New innovation lab and fabrication studio at IIIT Lucknow Chak Ganjaria campus",
       },
     ],
-    [foundersStory.category, foundersStory.slug, globalMeetupStory.category, globalMeetupStory.slug, leadStory.slug]
-  );
-
-  const archiveEntries = useMemo(
-    () => [
-      {
-        title: "The Story of the Founding Batch: 2015–2019",
-        meta: "OCT 2025 · RETROSPECTIVE · 8 MIN",
-        href: `/news/${leadStory.slug}`,
-      },
-      {
-        title: "How Axios Grew from a Dorm Project to Institute Society",
-        meta: "AUG 2025 · ESSAY · 6 MIN",
-        href: `/news/${foundersStory.slug}`,
-      },
-      {
-        title: "Building Open-Source Infrastructure in College",
-        meta: "MAY 2025 · OP-ED · 4 MIN",
-        href: `/news/${globalMeetupStory.slug}`,
-      },
-      {
-        title: "Reflections on the First Decade of IIIT Lucknow",
-        meta: "DEC 2024 · CHRONICLE · 11 MIN",
-        href: `/news/${leadStory.slug}`,
-      },
-    ],
-    [foundersStory.slug, globalMeetupStory.slug, leadStory.slug]
+    [foundersStory.category, foundersStory.slug, globalMeetupStory.category, globalMeetupStory.slug]
   );
 
   const [activeTab, setActiveTab] = useState<NewsCategoryTab>("All");

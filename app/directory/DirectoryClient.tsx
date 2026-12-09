@@ -16,19 +16,16 @@ const availabilityFilters = [
   {
     id: "avail-mentor",
     label: "Open to mentor",
-    defaultChecked: true,
     hasActiveDot: true,
   },
   {
     id: "avail-hiring",
     label: "Hiring / Direct referrals",
-    defaultChecked: false,
     hasActiveDot: false,
   },
   {
     id: "avail-angel",
     label: "Angel investing / Advising",
-    defaultChecked: false,
     hasActiveDot: false,
   },
 ];
@@ -38,7 +35,6 @@ const batchFilters = [
     id: "batch-2024-2025",
     label: "2024–2025 (Foundational)",
     count: "310",
-    defaultChecked: false,
     minYear: 2024,
     maxYear: 2025,
   },
@@ -46,7 +42,6 @@ const batchFilters = [
     id: "batch-2022-2023",
     label: "2022–2023",
     count: "280",
-    defaultChecked: true,
     minYear: 2022,
     maxYear: 2023,
   },
@@ -54,7 +49,6 @@ const batchFilters = [
     id: "batch-2020-2021",
     label: "2020–2021",
     count: "265",
-    defaultChecked: true,
     minYear: 2020,
     maxYear: 2021,
   },
@@ -62,7 +56,6 @@ const batchFilters = [
     id: "batch-2018-2019",
     label: "2018–2019",
     count: "210",
-    defaultChecked: false,
     minYear: 2018,
     maxYear: 2019,
   },
@@ -70,18 +63,17 @@ const batchFilters = [
     id: "batch-2015-2017",
     label: "2015–2017 (Founding)",
     count: "175",
-    defaultChecked: false,
     minYear: 2015,
     maxYear: 2017,
   },
 ];
 
 const branchFilters = [
-  { label: "CSE", active: true },
-  { label: "IT", active: false },
-  { label: "CSAI", active: false },
-  { label: "CSB", active: false },
-  { label: "ECE", active: false },
+  { label: "CSE" },
+  { label: "IT" },
+  { label: "CSAI" },
+  { label: "CSB" },
+  { label: "ECE" },
 ];
 
 const cityFilters = [
@@ -89,42 +81,36 @@ const cityFilters = [
     id: "city-blr",
     label: "Bengaluru, IN",
     count: "320",
-    defaultChecked: true,
     match: "Bengaluru",
   },
   {
     id: "city-sf",
     label: "SF Bay Area",
     count: "140",
-    defaultChecked: false,
     match: "San Francisco",
   },
   {
     id: "city-ncr",
     label: "Delhi NCR",
     count: "185",
-    defaultChecked: false,
     match: "Delhi",
   },
   {
     id: "city-hyd",
     label: "Hyderabad",
     count: "115",
-    defaultChecked: false,
     match: "Hyderabad",
   },
   {
     id: "city-zurich",
     label: "Zurich & Europe",
     count: "65",
-    defaultChecked: false,
     match: "Zurich",
   },
   {
     id: "city-remote",
     label: "Remote",
     count: "190",
-    defaultChecked: false,
     match: "Remote",
   },
 ];
@@ -222,6 +208,22 @@ const sortOptions = [
 
 type SortOption = (typeof sortOptions)[number];
 
+const PAGE_SIZE = 12;
+
+/** Page numbers to show: all of them when few, else first, last and the current page's neighbours. */
+function getPageItems(current: number, total: number): (number | "gap")[] {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = [...new Set([1, current - 1, current, current + 1, total])]
+    .filter((p) => p >= 1 && p <= total)
+    .sort((a, b) => a - b);
+  const items: (number | "gap")[] = [];
+  pages.forEach((p, i) => {
+    if (i > 0 && p - pages[i - 1] > 1) items.push("gap");
+    items.push(p);
+  });
+  return items;
+}
+
 export default function DirectoryClient({
   alumni,
 }: {
@@ -239,19 +241,13 @@ export default function DirectoryClient({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [selectedAvailability, setSelectedAvailability] = useState<string[]>([
-    "avail-mentor",
-  ]);
-  const [selectedBatches, setSelectedBatches] = useState<string[]>([
-    "batch-2022-2023",
-    "batch-2020-2021",
-  ]);
-  const [selectedBranches, setSelectedBranches] = useState<string[]>(["CSE"]);
-  const [selectedCities, setSelectedCities] = useState<string[]>(["city-blr"]);
+  const [selectedAvailability, setSelectedAvailability] = useState<string[]>(
+    []
+  );
+  const [selectedBatches, setSelectedBatches] = useState<string[]>([]);
+  const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
+  const [selectedCities, setSelectedCities] = useState<string[]>([]);
   const [selectedDomains, setSelectedDomains] = useState<string[]>([]);
-  const [hasInteractedWithFilters, setHasInteractedWithFilters] =
-    useState(false);
-  const [sidebarFiltersTouched, setSidebarFiltersTouched] = useState(false);
 
   const [sortBy, setSortBy] = useState<SortOption>("Recently active");
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -293,8 +289,6 @@ export default function DirectoryClient({
     setter: (next: string[]) => void,
     value: string
   ) {
-    setHasInteractedWithFilters(true);
-    setSidebarFiltersTouched(true);
     setCurrentPage(1);
     setter(
       list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
@@ -311,106 +305,102 @@ export default function DirectoryClient({
     setSelectedDomains([]);
     setSortBy("Recently active");
     setCurrentPage(1);
-    setHasInteractedWithFilters(true);
-    setSidebarFiltersTouched(true);
   }
 
   const filteredEntries = useMemo(() => {
     let entries = baseDirectory;
 
-    if (hasInteractedWithFilters) {
-      const q = searchQuery.trim().toLowerCase();
-      if (q) {
-        entries = entries.filter(({ alumnus, meta }) =>
-          [
-            alumnus.name,
-            alumnus.company,
-            alumnus.role,
-            alumnus.city,
-            alumnus.branch,
-            alumnus.batch,
-            meta.bio,
-            ...meta.tags,
-          ]
-            .join(" ")
-            .toLowerCase()
-            .includes(q)
-        );
-      }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      entries = entries.filter(({ alumnus, meta }) =>
+        [
+          alumnus.name,
+          alumnus.company,
+          alumnus.role,
+          alumnus.city,
+          alumnus.branch,
+          alumnus.batch,
+          meta.bio,
+          ...meta.tags,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(q)
+      );
+    }
 
-      if (activeCategory) {
-        entries = entries.filter(({ alumnus, meta }) => {
-          const text =
-            `${alumnus.role} ${meta.bio} ${meta.tags.join(" ")}`.toLowerCase();
-          if (activeCategory.startsWith("FOUNDERS"))
-            return (
-              text.includes("founder") ||
-              text.includes("cto") ||
-              text.includes("angel")
-            );
-          if (activeCategory.startsWith("RESEARCHERS"))
-            return (
-              text.includes("phd") ||
-              text.includes("research") ||
-              text.includes("ml")
-            );
-          if (activeCategory.startsWith("PRODUCT"))
-            return text.includes("product") || text.includes("design");
-          if (activeCategory.startsWith("DEEP TECH"))
-            return (
-              text.includes("ai") ||
-              text.includes("learning") ||
-              text.includes("systems")
-            );
-          return true;
+    if (activeCategory) {
+      entries = entries.filter(({ alumnus, meta }) => {
+        const text =
+          `${alumnus.role} ${meta.bio} ${meta.tags.join(" ")}`.toLowerCase();
+        if (activeCategory.startsWith("FOUNDERS"))
+          return (
+            text.includes("founder") ||
+            text.includes("cto") ||
+            text.includes("angel")
+          );
+        if (activeCategory.startsWith("RESEARCHERS"))
+          return (
+            text.includes("phd") ||
+            text.includes("research") ||
+            text.includes("ml")
+          );
+        if (activeCategory.startsWith("PRODUCT"))
+          return text.includes("product") || text.includes("design");
+        if (activeCategory.startsWith("DEEP TECH"))
+          return (
+            text.includes("ai") ||
+            text.includes("learning") ||
+            text.includes("systems")
+          );
+        return true;
+      });
+    }
+
+    if (selectedAvailability.length > 0) {
+      entries = entries.filter(({ meta }) => {
+        const s = meta.status.toUpperCase();
+        return selectedAvailability.some((id) => {
+          if (id === "avail-mentor") return s.includes("MENTOR");
+          if (id === "avail-hiring") return s.includes("HIRING");
+          if (id === "avail-angel")
+            return s.includes("ANGEL") || s.includes("ADVISEMENT");
+          return false;
         });
-      }
+      });
+    }
 
-      if (sidebarFiltersTouched && selectedAvailability.length > 0) {
-        entries = entries.filter(({ meta }) => {
-          const s = meta.status.toUpperCase();
-          return selectedAvailability.some((id) => {
-            if (id === "avail-mentor") return s.includes("MENTOR");
-            if (id === "avail-hiring") return s.includes("HIRING");
-            if (id === "avail-angel")
-              return s.includes("ANGEL") || s.includes("ADVISEMENT");
-            return false;
-          });
+    if (selectedBatches.length > 0) {
+      entries = entries.filter(({ alumnus }) => {
+        const yr = Number.parseInt(alumnus.batch, 10);
+        return selectedBatches.some((id) => {
+          const match = batchFilters.find((b) => b.id === id);
+          return match ? yr >= match.minYear && yr <= match.maxYear : false;
         });
-      }
+      });
+    }
 
-      if (sidebarFiltersTouched && selectedBatches.length > 0) {
-        entries = entries.filter(({ alumnus }) => {
-          const yr = Number.parseInt(alumnus.batch, 10);
-          return selectedBatches.some((id) => {
-            const match = batchFilters.find((b) => b.id === id);
-            return match ? yr >= match.minYear && yr <= match.maxYear : false;
-          });
-        });
-      }
+    if (selectedBranches.length > 0) {
+      entries = entries.filter(({ alumnus }) =>
+        selectedBranches.includes(alumnus.branch)
+      );
+    }
 
-      if (sidebarFiltersTouched && selectedBranches.length > 0) {
-        entries = entries.filter(({ alumnus }) =>
-          selectedBranches.includes(alumnus.branch)
-        );
-      }
+    if (selectedCities.length > 0) {
+      entries = entries.filter(({ alumnus }) =>
+        selectedCities.some((id) => {
+          const city = cityFilters.find((c) => c.id === id);
+          return city
+            ? alumnus.city.toLowerCase().includes(city.match.toLowerCase())
+            : false;
+        })
+      );
+    }
 
-      if (sidebarFiltersTouched && selectedCities.length > 0) {
-        entries = entries.filter(({ alumnus }) =>
-          selectedCities.some((id) => {
-            const city = cityFilters.find((c) => c.id === id);
-            return city
-              ? alumnus.city.toLowerCase().includes(city.match.toLowerCase())
-              : false;
-          })
-        );
-      }
-
-      if (sidebarFiltersTouched && selectedDomains.length > 0) {
-        entries = entries.filter(({ meta }) =>
-          selectedDomains.some((dom) => meta.domains.includes(dom))
-        );
-      }
+    if (selectedDomains.length > 0) {
+      entries = entries.filter(({ meta }) =>
+        selectedDomains.some((dom) => meta.domains.includes(dom))
+      );
     }
 
     if (sortBy === "Name (A–Z)") {
@@ -435,8 +425,6 @@ export default function DirectoryClient({
     return entries;
   }, [
     baseDirectory,
-    hasInteractedWithFilters,
-    sidebarFiltersTouched,
     searchQuery,
     activeCategory,
     selectedAvailability,
@@ -447,19 +435,15 @@ export default function DirectoryClient({
     sortBy,
   ]);
 
-  const totalPages = hasInteractedWithFilters
-    ? Math.max(1, Math.ceil(filteredEntries.length / 12))
-    : 18;
-  const displayedEntries = useMemo(() => {
-    if (!hasInteractedWithFilters && currentPage > 1 && filteredEntries.length > 0) {
-      const offset = ((currentPage - 1) * 4) % filteredEntries.length;
-      return [
-        ...filteredEntries.slice(offset),
-        ...filteredEntries.slice(0, offset),
-      ];
-    }
-    return filteredEntries;
-  }, [filteredEntries, hasInteractedWithFilters, currentPage]);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredEntries.length / PAGE_SIZE)
+  );
+  const displayedEntries = filteredEntries.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+  const pageItems = getPageItems(currentPage, totalPages);
 
   function handlePageChange(nextPage: number) {
     setCurrentPage(nextPage);
@@ -526,7 +510,6 @@ export default function DirectoryClient({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => {
-                    setHasInteractedWithFilters(true);
                     setCurrentPage(1);
                     setSearchQuery(e.target.value);
                   }}
@@ -556,7 +539,6 @@ export default function DirectoryClient({
                       type="button"
                       aria-pressed={isActive}
                       onClick={() => {
-                        setHasInteractedWithFilters(true);
                         setCurrentPage(1);
                         setActiveCategory(isActive ? null : cat);
                       }}
@@ -857,9 +839,8 @@ export default function DirectoryClient({
                     INDEX DISPATCH:
                   </span>
                   <span className="text-[13px] font-medium leading-[18.85px] tracking-[0.065px] text-foreground">
-                    {hasInteractedWithFilters
-                      ? `Showing ${displayedEntries.length} alumni matching current filters`
-                      : "Showing 420 alumni matching current filters"}
+                    Showing {filteredEntries.length} alumni matching current
+                    filters
                   </span>
                 </div>
 
@@ -1096,45 +1077,30 @@ export default function DirectoryClient({
                   ← Previous
                 </button>
                 <div className="flex items-center gap-[4px] px-[4px]">
-                  {[1, 2, 3].map((pageNum) => {
-                    const isDisabled = hasInteractedWithFilters && pageNum > totalPages;
-                    return (
+                  {pageItems.map((item, idx) =>
+                    item === "gap" ? (
+                      <span
+                        key={`gap-${idx}`}
+                        className="px-[4px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] text-muted"
+                      >
+                        ···
+                      </span>
+                    ) : (
                       <button
-                        key={pageNum}
+                        key={item}
                         type="button"
-                        disabled={isDisabled}
-                        aria-current={currentPage === pageNum ? "page" : undefined}
-                        onClick={() => handlePageChange(pageNum)}
-                        className={`flex size-[28px] items-center justify-center rounded-[2px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] ${
-                          currentPage === pageNum
-                            ? "cursor-pointer bg-foreground text-white"
-                            : isDisabled
-                              ? "cursor-not-allowed text-muted/40"
-                              : "cursor-pointer text-muted hover:bg-surface"
+                        aria-current={currentPage === item ? "page" : undefined}
+                        onClick={() => handlePageChange(item)}
+                        className={`flex size-[28px] cursor-pointer items-center justify-center rounded-[2px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] ${
+                          currentPage === item
+                            ? "bg-foreground text-white"
+                            : "text-muted hover:bg-surface"
                         }`}
                       >
-                        {pageNum}
+                        {item}
                       </button>
-                    );
-                  })}
-                  <span className="px-[4px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] text-muted">
-                    ···
-                  </span>
-                  <button
-                    type="button"
-                    disabled={hasInteractedWithFilters && totalPages < 18}
-                    aria-current={currentPage === 18 ? "page" : undefined}
-                    onClick={() => handlePageChange(18)}
-                    className={`flex size-[28px] items-center justify-center rounded-[2px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] ${
-                      currentPage === 18
-                        ? "cursor-pointer bg-foreground text-white"
-                        : hasInteractedWithFilters && totalPages < 18
-                          ? "cursor-not-allowed text-muted/40"
-                          : "cursor-pointer text-muted hover:bg-surface"
-                    }`}
-                  >
-                    18
-                  </button>
+                    )
+                  )}
                 </div>
                 <button
                   type="button"
