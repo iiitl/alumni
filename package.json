@@ -10,16 +10,16 @@
     "db:seed": "node scripts/seed.js"
   },
   "dependencies": {
-    "@auth/mongodb-adapter": "^3.11.1",
+    "@auth/mongodb-adapter": "^3.11.3",
     "@upstash/ratelimit": "^2.0.8",
     "@upstash/redis": "^1.37.0",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.1",
-    "form-data": "^4.0.5",
+    "form-data": "^4.0.7",
     "mailgun.js": "^12.7.1",
-    "mongoose": "^8.9.5",
-    "next": "16.2.3",
-    "next-auth": "5.0.0-beta.30",
+    "mongoose": "^8.24.13",
+    "next": "16.4.6",
+    "next-auth": "5.0.0-beta.32",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },
@@ -30,7 +30,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.3",
+    "eslint-config-next": "16.4.6",
     "npm-check-updates": "^22.0.1",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
@@ -38,7 +38,7 @@
   },
   "pnpm": {
     "overrides": {
-      "mongodb": "6.21.0"
+      "mongodb": "6.22.0"
     }
   }
 }
