@@ -167,10 +167,12 @@ def _match_field(header: str) -> Optional[str]:
     for name, aliases in FIELD_ALIASES.items():
         if header in aliases:
             return name
-    if "linkedin" in header:
-        return "linkedin"
+    # Consent first: "Consent to share your LinkedIn profile" is a consent
+    # question, not the profile URL.
     if "consent" in header:
         return "consent"
+    if "linkedin" in header:
+        return "linkedin"
     if "mail" in header:
         return "email"
     if "roll" in header or "enrol" in header:

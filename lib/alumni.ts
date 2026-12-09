@@ -18,8 +18,6 @@ export type PublicAlumnus = {
   linkedinUrl: string | null;
 };
 
-const MAX_SKILLS = 3;
-
 const PUBLIC_FIELDS =
   "name headline role company city batch degree program branch skills linkedinUrl";
 
@@ -59,7 +57,7 @@ function toPublic(doc: AlumnusFields): PublicAlumnus {
     degree: doc.degree || null,
     program: doc.program || null,
     branch: doc.branch || null,
-    skills: (doc.skills ?? []).slice(0, MAX_SKILLS),
+    skills: doc.skills ?? [],
     linkedinUrl:
       doc.linkedinUrl && LINKEDIN_URL.test(doc.linkedinUrl)
         ? doc.linkedinUrl

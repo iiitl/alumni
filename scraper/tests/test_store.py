@@ -4,7 +4,7 @@ import mongomock
 import pytest
 
 from alumni_scraper.sources import SourceRow
-from alumni_scraper.store import DONE, FAILED, NOT_FOUND, QUEUED, Store, utcnow
+from alumni_scraper.store import DONE, FAILED, LOCK_ID, NOT_FOUND, QUEUED, Store, utcnow
 
 
 @pytest.fixture
@@ -121,3 +121,34 @@ def test_no_consent_removes_everything_about_a_person(store):
     assert store.queue.find_one({"_id": "aarav"}) is None
     assert store.snapshots.count_documents({}) == 0
     assert store.alumni.count_documents({}) == 0
+
+
+def test_forget_follows_profile_redirects(store):
+    # Listed under an old URL; LinkedIn redirected it to the new one.
+    store.import_rows([row("old-name"), row("ishita")])
+    store.save_snapshot("old-name", "new-name", {"topCard": {"name": "Aarav"}})
+    store.upsert_alumni("new-name", {"name": "Aarav"}, utcnow())
+    store.mark_done("old-name", "new-name")
+    store.upsert_alumni("ishita", {"name": "Ishita"}, utcnow())
+
+    store.import_rows([row("ishita")], no_consent=["old-name"])
+    assert store.alumni.find_one({"linkedinSlug": "new-name"}) is None
+    assert store.snapshots.count_documents({}) == 0
+    assert store.alumni.find_one({"linkedinSlug": "ishita"}) is not None
+
+
+def test_withholding_consent_under_a_new_url_covers_the_old_one(store):
+    store.import_rows([row("old-name")])
+    store.mark_done("old-name", "new-name")
+    result = store.import_rows([row("old-name")], no_consent=["new-name"])
+    assert result["new"] == 0
+    assert store.queue.count_documents({}) == 0
+
+
+def test_refresh_lock_reports_a_lost_lock(store):
+    ttl = dt.timedelta(minutes=30)
+    assert store.acquire_lock("a", ttl)
+    assert store.refresh_lock("a", ttl) is True
+    store.state.update_one({"_id": LOCK_ID}, {"$set": {"expiresAt": utcnow() - dt.timedelta(seconds=1)}})
+    assert store.acquire_lock("b", ttl)
+    assert store.refresh_lock("a", ttl) is False

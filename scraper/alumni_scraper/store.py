@@ -5,6 +5,8 @@ Collections:
                       spreadsheet rows it came from (private to the scraper)
   linkedin_snapshots  the raw data captured from each profile, kept so the
                       parser can be re-run without visiting LinkedIn again
+  rejected_captures   the latest capture that was too incomplete to use, kept
+                      apart so it never replaces a usable snapshot
   scraper_state       run lock, daily counters and rate-limit cooldown
   alumni              the parsed profiles the website reads
 """
@@ -46,6 +48,7 @@ class Store:
         self.db = db
         self.queue = db["scrape_queue"]
         self.snapshots = db["linkedin_snapshots"]
+        self.rejected = db["rejected_captures"]
         self.state = db["scraper_state"]
         self.alumni = db["alumni"]
 
@@ -65,7 +68,9 @@ class Store:
 
     def import_rows(self, rows: List[SourceRow], no_consent: Iterable[str] = ()) -> Dict[str, int]:
         """Queues consented rows. Anyone with a row that withholds consent is left out and forgotten."""
-        excluded = set(no_consent)
+        # A profile can be listed under an old URL and a new one; withholding
+        # consent under either one covers both.
+        excluded = self._identities(sorted(set(no_consent)))
         by_slug: Dict[str, List[Dict[str, Any]]] = {}
         for row in rows:
             if row.slug not in excluded:
@@ -92,14 +97,39 @@ class Store:
         new = sum(1 for slug in by_slug if slug not in existing)
         return {"new": new, "updated": len(by_slug) - new, "forgotten": forgotten}
 
+    def _identities(self, slugs: List[str]) -> set:
+        """The slugs plus every slug they are known to redirect to or from."""
+        ids = set(slugs)
+        if not ids:
+            return ids
+        for doc in self.queue.find(
+                {"$or": [{"_id": {"$in": slugs}}, {"resolvedSlug": {"$in": slugs}}]}, {"resolvedSlug": 1}):
+            ids.update([doc["_id"], doc.get("resolvedSlug")])
+        for collection in (self.snapshots, self.rejected):
+            for doc in collection.find(
+                    {"$or": [{"_id": {"$in": slugs}}, {"requestedSlug": {"$in": slugs}}]}, {"requestedSlug": 1}):
+                ids.update([doc["_id"], doc.get("requestedSlug")])
+        ids.discard(None)
+        return ids
+
     def forget(self, slugs: List[str]) -> int:
-        """Removes people who withheld consent: queue entry, snapshot and (unless claimed) alumni record."""
-        if not slugs:
+        """Removes people who withheld consent: queue entry, captures and (unless claimed) alumni record.
+
+        Follows profile redirects, so the record stored under a profile's new URL
+        goes too. Returns how many queue entries were removed.
+        """
+        ids = sorted(self._identities(slugs))
+        if not ids:
             return 0
-        removed = self.queue.delete_many({"$or": [{"_id": {"$in": slugs}}, {"resolvedSlug": {"$in": slugs}}]})
-        self.snapshots.delete_many({"$or": [{"_id": {"$in": slugs}}, {"requestedSlug": {"$in": slugs}}]})
-        self.alumni.delete_many({"linkedinSlug": {"$in": slugs}, "verificationStatus": {"$ne": "claimed"}})
+        removed = self.queue.delete_many({"$or": [{"_id": {"$in": ids}}, {"resolvedSlug": {"$in": ids}}]})
+        for collection in (self.snapshots, self.rejected):
+            collection.delete_many({"$or": [{"_id": {"$in": ids}}, {"requestedSlug": {"$in": ids}}]})
+        self.alumni.delete_many({"linkedinSlug": {"$in": ids}, "verificationStatus": {"$ne": "claimed"}})
         return removed.deleted_count
+
+    def is_queued(self, slug: str) -> bool:
+        """False once `import` has forgotten the profile (consent withdrawn)."""
+        return self.queue.count_documents({"_id": slug}, limit=1) > 0
 
     def next_item(self, max_attempts: int, degrees: Optional[List[str]] = None,
                   retry_after: dt.timedelta = RETRY_AFTER) -> Optional[Dict[str, Any]]:
@@ -166,6 +196,16 @@ class Store:
         )
         return fetched_at
 
+    def save_rejected_capture(self, requested_slug: str, resolved_slug: str, raw: Dict[str, Any],
+                              reason: str) -> None:
+        """Keeps an unusable capture for debugging, without touching the last usable snapshot."""
+        self.rejected.replace_one(
+            {"_id": resolved_slug},
+            {"_id": resolved_slug, "requestedSlug": requested_slug, "fetchedAt": utcnow(),
+             "reason": reason, "raw": raw},
+            upsert=True,
+        )
+
     def iter_snapshots(self, slug: Optional[str] = None) -> Iterator[Dict[str, Any]]:
         query = {"_id": slug} if slug else {}
         return iter(self.snapshots.find(query))
@@ -231,8 +271,10 @@ class Store:
         except DuplicateKeyError:
             return False
 
-    def refresh_lock(self, owner: str, ttl: dt.timedelta) -> None:
-        self.state.update_one({"_id": LOCK_ID, "owner": owner}, {"$set": {"expiresAt": utcnow() + ttl}})
+    def refresh_lock(self, owner: str, ttl: dt.timedelta) -> bool:
+        """Extends the lock. False if this run no longer holds it (it expired and another run took it)."""
+        result = self.state.update_one({"_id": LOCK_ID, "owner": owner}, {"$set": {"expiresAt": utcnow() + ttl}})
+        return result.matched_count == 1
 
     def release_lock(self, owner: str) -> None:
         self.state.delete_one({"_id": LOCK_ID, "owner": owner})

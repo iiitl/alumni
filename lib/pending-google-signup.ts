@@ -27,13 +27,14 @@ async function pendingSignups() {
   const db = (await getMongoClient()).db();
   const collection = db.collection(COLLECTION);
   // MongoDB deletes expired entries itself; claims also check the expiry,
-  // since that cleanup only runs about once a minute.
+  // since that cleanup only runs about once a minute. Without the expiry
+  // index, unclaimed profiles would never be deleted, so nothing is stored.
   indexesReady ??= Promise.all([
     collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     collection.createIndex({ tokenHash: 1 }, { unique: true }),
   ]).catch((error) => {
     indexesReady = null;
-    console.error({ severity: "ERROR", event: "PENDING_SIGNUP_INDEX_FAILED", error });
+    throw error;
   });
   await indexesReady;
   return collection;

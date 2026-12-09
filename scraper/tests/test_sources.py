@@ -149,3 +149,18 @@ def test_google_form_sheet_skips_rows_without_consent(tmp_path):
         "batch": "2023", "program": "B. Tech (IT)", "company": "Acme", "jobTitle": "Engineer", "location": "Pune, India",
     }
     assert report.no_consent == [(3, "test-two")]
+
+
+def test_consent_question_naming_linkedin_is_still_a_consent_column(tmp_path):
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Name", "LinkedIn Profile URL", "Consent to share your LinkedIn profile"])
+    ws.append(["Test One", "https://www.linkedin.com/in/test-one/", "Yes"])
+    ws.append(["Test Two", "https://www.linkedin.com/in/test-two/", "No"])
+    path = tmp_path / "form.xlsx"
+    wb.save(path)
+
+    [report] = read_file(path)
+    assert report.columns["consent"] == "Consent to share your LinkedIn profile"
+    assert [r.slug for r in report.rows] == ["test-one"]
+    assert report.no_consent == [(3, "test-two")]

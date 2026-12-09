@@ -94,8 +94,20 @@ def _description(lines: List[str]) -> Optional[str]:
     return text[:MAX_DESCRIPTION] or None
 
 
+def _looks_like_place(text: str) -> bool:
+    """'Bengaluru, Karnataka, India', 'Greater Delhi Area' or 'India'; not 'Built the pricing service.'"""
+    words = text.split()
+    if text.endswith((".", "!", "?", ":")) or len(words) > 8:
+        return False
+    return "," in text or text.lower().endswith(" area") or len(words) <= 3
+
+
 def _location_line(line: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
-    """'Bengaluru, Karnataka, India · Hybrid' -> ('Bengaluru, Karnataka, India', 'Hybrid')."""
+    """'Bengaluru, Karnataka, India · Hybrid' -> ('Bengaluru, Karnataka, India', 'Hybrid').
+
+    A role without a location has its description right after the dates, so a
+    line only counts as a location when it reads like one.
+    """
     if not line or len(line) > 120 or _is_date_line(line) or DURATION_RE.search(line):
         return None, None
     location, workplace = None, None
@@ -106,6 +118,8 @@ def _location_line(line: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
             continue
         elif location is None:
             location = part
+    if location is not None and not _looks_like_place(location):
+        return (None, workplace) if workplace else (None, None)
     return location, workplace
 
 
@@ -147,6 +161,18 @@ def _position(lines: List[str], extra: List[str], company: Optional[str]) -> Opt
         "workplaceType": workplace,
         "description": _description(lines[rest_from:] + extra),
     }
+
+
+def capture_problem(raw: Dict[str, Any]) -> Optional[str]:
+    """Why a captured page can't be used, or None if it can."""
+    if not (raw.get("topCard") or {}).get("name"):
+        return "Could not read the name from the page"
+    sections = raw.get("sections") or {}
+    if not any((sections.get(name) or {}).get("found") for name in ("experience", "education")):
+        # Every alumnus has at least an education entry. When neither card loads,
+        # LinkedIn served a cut-down page (it does this to IPs it is throttling).
+        return "Experience and education did not load (LinkedIn may be limiting this IP)"
+    return None
 
 
 def parse_experience(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

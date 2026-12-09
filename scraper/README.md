@@ -17,9 +17,11 @@ spreadsheets ──import──▶ scrape_queue ──run──▶ linkedin_snap
 - The scraper is built to stop rather than push through: it halts on the first
   login wall, security check or HTTP 429/999, and stops after a few failures in
   a row. It does not solve CAPTCHAs, rotate proxies or disguise the browser.
-- Scraped profiles are saved with `verificationStatus: "pending"`. The website
-  should show only approved or claimed profiles, which is the admin-review step
-  the project report describes.
+- Scraped profiles are saved with `verificationStatus: "pending"`, and **the
+  website lists them publicly right away**: everyone in the queue agreed to be
+  listed in the alumni form. The website hides only profiles an admin set to
+  `"rejected"`. To require approval before anything is shown, change the
+  `LISTED` filter in `lib/alumni.ts`.
 
 ## Set up the VM (Ubuntu)
 
@@ -41,10 +43,16 @@ If that URI has no database name in it, set `MONGODB_DB` too.
 The scraper uses a saved browser session (`state/linkedin_session.json`) instead
 of signing in on every run. Treat that file like a password.
 
-Sign in on your own computer, where a browser window can open:
+Sign in on your own computer, where a browser window can open. Your computer
+needs the scraper's dependencies and Chromium too (the VM's `.venv` is on the
+VM, not here):
 
 ```bash
-python -m alumni_scraper login
+cd scraper
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m playwright install chromium
+.venv/bin/python -m alumni_scraper login
 ```
 
 Finish any verification LinkedIn asks for in the window. If `LINKEDIN_EMAIL` and
@@ -124,7 +132,8 @@ LinkedIn doesn't show them). Phone numbers and other columns are ignored.
 **Consent.** If a sheet has a consent column (header containing "consent"),
 only rows answering "Yes" are queued. Anyone with a row that doesn't is never
 fetched, and `import` deletes anything already stored about them (queue entry,
-snapshot, and alumni record unless they claimed it).
+captures, and alumni record unless they claimed it), under the profile's old
+and new URLs alike. A fetch that finishes after the import keeps nothing.
 
 ## Schedule
 
@@ -157,6 +166,7 @@ opened once at the start of each session.
 | `alumni` | What the website reads, one document per person (below) |
 | `scrape_queue` | One document per LinkedIn profile: state, attempts, errors, and the spreadsheet rows it came from (name, roll number, batch, branch, email). Private to the scraper |
 | `linkedin_snapshots` | The raw data captured from each profile, used by `parse` |
+| `rejected_captures` | The latest capture of a profile that was too incomplete to use (no name, or no experience and education), kept for debugging. It never replaces a usable snapshot |
 | `scraper_state` | Run lock, daily counters, cooldown |
 
 An `alumni` document:

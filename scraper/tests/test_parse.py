@@ -1,4 +1,5 @@
 from alumni_scraper.parse import (
+    capture_problem,
     city_from_location,
     parse_education,
     parse_experience,
@@ -159,3 +160,17 @@ def test_form_answers_fill_gaps_linkedin_leaves():
     raw["sections"]["experience"] = {"entries": []}
     profile = parse_profile(raw, [{"company": "Acme", "jobTitle": "Engineer", "location": "Pune, India"}])
     assert (profile["role"], profile["company"], profile["city"]) == ("Engineer", "Acme", "Pune")
+
+
+def test_description_right_after_the_dates_is_not_a_location():
+    [role] = parse_experience([entry("Engineer", "Acme", "2019 - 2020", "Built the pricing service.")])
+    assert role["location"] is None
+    assert role["description"] == "Built the pricing service."
+    [role] = parse_experience([entry("Engineer", "Acme", "2019 - 2020", "Led a team of five engineers on billing")])
+    assert role["location"] is None
+
+
+def test_capture_problem():
+    assert capture_problem({"topCard": {}}) == "Could not read the name from the page"
+    assert "did not load" in capture_problem({"topCard": {"name": "A"}, "sections": {}})
+    assert capture_problem({"topCard": {"name": "A"}, "sections": {"education": {"found": True}}}) is None

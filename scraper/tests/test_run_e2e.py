@@ -255,4 +255,5 @@ def test_cut_down_page_is_a_failure_not_a_half_empty_record(settings, server):
     assert code == EXIT_OK, logs
     assert store.queue.find_one({"_id": "cut-down"})["state"] == "failed"
     assert store.alumni.count_documents({}) == 0
-    assert store.snapshots.count_documents({}) == 1  # kept for a later look
+    assert store.snapshots.count_documents({}) == 0  # never replaces a usable snapshot
+    assert store.rejected.find_one({"_id": "cut-down"})["reason"].startswith("Experience and education")

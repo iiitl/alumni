@@ -41,6 +41,7 @@ yarn-error.log*
 /scraper/data/
 /scraper/*.xlsx
 /scraper/*.xls
+/scraper/*.xlsm
 /scraper/*.csv
 __pycache__/
 .pytest_cache/

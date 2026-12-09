@@ -9,6 +9,9 @@ const DEGREE_ORDER = ["B.Tech", "M.Tech", "MBA", "M.Sc.", "PhD"];
 
 const MAX_CITY_FILTERS = 8;
 
+/** Skills shown on a card; search still looks at all of them. */
+const MAX_SKILL_BADGES = 3;
+
 const sortOptions = ["Batch (Newest)", "Batch (Oldest)", "Name (A–Z)"] as const;
 
 type SortOption = (typeof sortOptions)[number];
@@ -49,10 +52,6 @@ function rank(degree: string): number {
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
-}
-
-function slugify(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
 
 /** Sort by batch year, alumni without one last. */
@@ -487,8 +486,9 @@ export default function DirectoryClient({
                     <div className="space-y-[8px]">
                       {filters.cities
                         .slice(0, MAX_CITY_FILTERS)
-                        .map(({ value, count }) => {
-                          const id = `city-${slugify(value)}`;
+                        .map(({ value, count }, index) => {
+                          // By position: cities can differ only in case.
+                          const id = `city-${index}`;
                           const checked = selectedCities.includes(value);
                           return (
                             <div
@@ -744,7 +744,7 @@ export default function DirectoryClient({
                       {(a.skills.length > 0 || a.linkedinUrl) && (
                         <div className="flex items-center justify-between gap-[8px] border-t border-border pt-[12px]">
                           <div className="flex flex-wrap items-center gap-[6px]">
-                            {a.skills.map((skill) => (
+                            {a.skills.slice(0, MAX_SKILL_BADGES).map((skill) => (
                               <span
                                 key={skill}
                                 className="rounded-[2px] border border-border bg-surface px-[7px] pt-[2px] pb-[3.19px] text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] text-muted"

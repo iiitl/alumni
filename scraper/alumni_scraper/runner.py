@@ -11,7 +11,7 @@ from typing import Callable, ContextManager, List, Optional
 from alumni_scraper.browser import FetchError, LinkedInBrowser, ProfileUnavailable, RateLimited, SessionBlocked
 from alumni_scraper.config import Settings
 from alumni_scraper.pacing import Pacer
-from alumni_scraper.parse import parse_profile
+from alumni_scraper.parse import capture_problem, parse_profile
 from alumni_scraper.store import Store, utcnow
 
 EXIT_OK = 0
@@ -54,7 +54,7 @@ def run(
             return EXIT_OK
         pacer.wait_for_session()
         with browser_factory() as browser:
-            return _loop(settings, store, browser, pacer, max_profiles, log, degrees)
+            return _loop(settings, store, browser, pacer, max_profiles, log, degrees, owner)
     except SessionBlocked as exc:
         log(f"Signed out or stopped at a security check: {exc}\n"
             "Run `python -m alumni_scraper login` and finish any verification in the window, then run again.")
@@ -72,7 +72,8 @@ def _cool_down(settings: Settings, store: Store, reason: str, log: Callable[[str
     log(f"Rate limited ({reason}). Stopping; no runs until {until:%Y-%m-%d %H:%M} UTC.")
 
 
-def _loop(settings, store: Store, browser: LinkedInBrowser, pacer: Pacer, max_profiles, log, degrees) -> int:
+def _loop(settings, store: Store, browser: LinkedInBrowser, pacer: Pacer, max_profiles, log, degrees,
+          owner: str) -> int:
     processed = failures_in_row = unavailable_in_row = 0
     announced = None
 
@@ -102,6 +103,11 @@ def _loop(settings, store: Store, browser: LinkedInBrowser, pacer: Pacer, max_pr
         if item is None:
             log("Queue finished.")
             return EXIT_OK
+        # Renewed here too, since back-to-back fetches never sleep long enough to
+        # renew it in the pacer. Losing it means another run took over the account.
+        if not store.refresh_lock(owner, LOCK_TTL):
+            log("Another run took over the account (this run's lock expired). Stopping.")
+            return EXIT_LOCKED
         slug = item["_id"]
         store.mark_attempt(slug, day)
         pacer.profile_started()
@@ -151,18 +157,19 @@ def _loop(settings, store: Store, browser: LinkedInBrowser, pacer: Pacer, max_pr
 
 def _store_profile(store: Store, slug: str, raw: dict, log) -> bool:
     resolved = raw.get("resolvedSlug") or slug
+    # `import` may have forgotten this person (consent withdrawn) while the page
+    # was loading. Checked before writing, and again after, in case it happened
+    # in between; then whatever was written is removed.
+    if not store.is_queued(slug):
+        log(f"[skipped] {slug}: removed from the queue during the fetch (consent withdrawn)")
+        return True
+    problem = capture_problem(raw)
+    if problem:
+        store.save_rejected_capture(slug, resolved, raw, problem)
+        store.mark_failed(slug, problem)
+        log(f"[failed] {slug}: {problem} (capture kept in rejected_captures)")
+        return False
     fetched_at = store.save_snapshot(slug, resolved, raw)
-    if not (raw.get("topCard") or {}).get("name"):
-        store.mark_failed(slug, "Could not read the name from the page")
-        log(f"[failed] {slug}: no name found on the page (snapshot saved)")
-        return False
-    sections = raw.get("sections") or {}
-    if not any((sections.get(name) or {}).get("found") for name in ("experience", "education")):
-        # Every alumnus has at least an education entry. When neither card loads,
-        # LinkedIn served a cut-down page (it does this to IPs it is throttling).
-        store.mark_failed(slug, "Experience and education did not load (LinkedIn may be limiting this IP)")
-        log(f"[failed] {slug}: experience and education did not load (snapshot saved)")
-        return False
     try:
         profile = parse_profile(raw, store.sources_for(slug, resolved))
     except Exception as exc:  # a parser bug must not lose the snapshot or stop silently
@@ -171,6 +178,10 @@ def _store_profile(store: Store, slug: str, raw: dict, log) -> bool:
         return False
     outcome = store.upsert_alumni(resolved, profile, fetched_at)
     store.mark_done(slug, resolved)
+    if not store.is_queued(slug):
+        store.forget([slug, resolved])
+        log(f"[skipped] {slug}: consent withdrawn during the fetch; nothing kept")
+        return True
     log(f"[{outcome}] {profile['name']} - {profile.get('role') or '?'} at {profile.get('company') or '?'}"
         f" (batch {profile.get('batch') or '?'}, {profile.get('branch') or '?'})")
     return True

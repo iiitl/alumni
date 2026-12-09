@@ -102,13 +102,16 @@ def _degrees(values: Optional[List[str]]) -> Optional[List[str]]:
 
 
 def cmd_parse(args, settings: Settings) -> int:
-    from alumni_scraper.parse import parse_profile
+    from alumni_scraper.parse import capture_problem, parse_profile
 
     store = _store(settings)
     done = skipped = 0
     for snapshot in store.iter_snapshots(args.slug):
         raw = snapshot.get("raw") or {}
-        if not (raw.get("topCard") or {}).get("name"):
+        # Same check as a run: an incomplete capture must not overwrite a profile.
+        problem = capture_problem(raw)
+        if problem:
+            print(f"  skipped {snapshot['_id']}: {problem}")
             skipped += 1
             continue
         profile = parse_profile(raw, store.sources_for(snapshot.get("requestedSlug") or snapshot["_id"], snapshot["_id"]))
@@ -119,7 +122,7 @@ def cmd_parse(args, settings: Settings) -> int:
             store.upsert_alumni(snapshot["_id"], profile, snapshot["fetchedAt"])
         done += 1
     print(f"Parsed {done} snapshot(s){' (dry run, nothing written)' if args.dry_run else ''}; "
-          f"skipped {skipped} without a name.")
+          f"skipped {skipped} incomplete.")
     return 0
 
 
