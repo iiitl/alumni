@@ -1,6 +1,7 @@
 import { completeGoogleSignup } from "@/app/setup-password/actions";
 import type { Metadata } from "next";
 import { Section } from "@/components/Section";
+import { MAX_PASSWORD_BYTES, MIN_PASSWORD_LENGTH } from "@/lib/auth-utils";
 
 export const metadata: Metadata = {
   title: "Complete Sign Up",
@@ -9,15 +10,20 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
+const ERROR_MESSAGES: Record<string, string> = {
+  PasswordTooShort: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`,
+  PasswordTooLong: `Password is too long. Use ${MAX_PASSWORD_BYTES} characters or fewer.`,
+  RateLimited: "Too many attempts. Please wait a few minutes and try again.",
+};
+
 export default async function SetupPasswordPage(
   props: { searchParams: Promise<{ token?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const token = searchParams.token;
+  const error = searchParams.error;
   const passwordError =
-    searchParams.error === "PasswordTooShort"
-      ? "Password must be at least 8 characters long."
-      : null;
+    typeof error === "string" && Object.hasOwn(ERROR_MESSAGES, error) ? ERROR_MESSAGES[error] : null;
 
   if (!token) {
     return (
@@ -54,7 +60,8 @@ export default async function SetupPasswordPage(
               type="password"
               name="password"
               required
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
+              maxLength={MAX_PASSWORD_BYTES}
               className="mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
             />
           </div>

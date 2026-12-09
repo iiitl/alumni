@@ -1,20 +1,36 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
 import { getMongoClient } from "@/lib/mongodb";
 import { claimPendingGoogleSignup } from "@/lib/pending-google-signup";
 import { redirect } from "next/navigation";
+import { MIN_PASSWORD_LENGTH, isSignupToken, passwordProblem } from "@/lib/auth-utils";
+import { clientIpKey } from "@/lib/client-ip";
+import { limit } from "@/lib/ratelimit";
 
 export async function completeGoogleSignup(token: string, formData: FormData) {
   const trimmedToken = typeof token === "string" ? token.trim() : "";
-  if (!trimmedToken) {
+  if (!isSignupToken(trimmedToken)) {
     redirect("/login?error=InvalidToken");
+  }
+
+  // Loose, because a whole campus can share an address; it only stops one
+  // source from hammering the token lookup below.
+  const ip = clientIpKey(await headers());
+  const { success } = await limit(`setup_password_ip_${ip}`, { maxRequests: 30, window: "15m" });
+  if (!success) {
+    redirect(`/setup-password?${new URLSearchParams({ token: trimmedToken, error: "RateLimited" })}`);
   }
 
   // Validate before claiming the token, so a typo doesn't burn it.
   const password = formData.get("password");
-  if (typeof password !== "string" || password.length < 8) {
-    redirect(`/setup-password?${new URLSearchParams({ token: trimmedToken, error: "PasswordTooShort" })}`);
+  if (typeof password !== "string" || passwordProblem(password)) {
+    const error =
+      typeof password === "string" && password.length >= MIN_PASSWORD_LENGTH
+        ? "PasswordTooLong"
+        : "PasswordTooShort";
+    redirect(`/setup-password?${new URLSearchParams({ token: trimmedToken, error })}`);
   }
 
   // 1. Claim the pending Google data. Claiming deletes it, so a double-submit

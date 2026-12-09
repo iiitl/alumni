@@ -1,9 +1,12 @@
 import { NextRequest } from 'next/server';
 import { Types } from 'mongoose';
 import AuditLog from '@/models/AuditLog'; 
+import { getClientIp } from '@/lib/client-ip';
 
 interface LogAuditParams {
   req: NextRequest | Request;
+  /** Who did it: the signed-in user's id from the session, never from a request header. */
+  actorId: Types.ObjectId | string;
   action: string;
   targetType: string;
   targetId: Types.ObjectId | string;
@@ -15,27 +18,21 @@ interface LogAuditParams {
  */
 export const logAudit = async ({
   req,
+  actorId,
   action,
   targetType,
   targetId,
   diff,
 }: LogAuditParams): Promise<void> => {
   try {
-    const rawIp = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '';
-    const ip = rawIp.split(',')[0].trim(); 
+    const ip = getClientIp(req.headers);
 
-    const userAgent = req.headers.get('user-agent') || 'Unknown Device';
-
-    const rawActorId = req.headers.get('x-user-id');
-    const actorId = rawActorId ? new Types.ObjectId(rawActorId) : new Types.ObjectId(); 
-
-    if (!rawActorId) {
-      console.warn(`[AuditLog] Missing actorId for action: ${action}. Is the user authenticated?`);
-    }
+    // The browser sends this, so it can be anything: keep it to a sane length.
+    const userAgent = (req.headers.get('user-agent') || 'Unknown Device').slice(0, 512);
 
     // Save to database
     await AuditLog.create({
-      actorId,
+      actorId: new Types.ObjectId(actorId),
       action,
       targetType,
       targetId: new Types.ObjectId(targetId),

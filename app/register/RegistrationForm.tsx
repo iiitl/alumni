@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { handleRegistration, signUpWithGoogle } from "@/app/register/actions";
+import { BRANCHES } from "@/lib/branches";
 
 export default function RegisterForm() {
   // useActionState takes your action and an initial state object
@@ -36,6 +37,7 @@ export default function RegisterForm() {
             id="name"
             name="name"
             required
+            maxLength={100}
             autoComplete="name"
             placeholder="e.g. Varun Khare"
             className="w-full rounded-[4px] border border-border bg-background px-[15px] py-[12px] text-[14px] leading-[normal] text-foreground transition-colors placeholder:text-muted/60 focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none"
@@ -76,6 +78,7 @@ export default function RegisterForm() {
             id="password"
             name="password"
             minLength={8}
+            maxLength={72}
             required
             autoComplete="new-password"
             placeholder="At least 8 characters"
@@ -97,9 +100,11 @@ export default function RegisterForm() {
                 name="branch"
                 className="w-full cursor-pointer appearance-none rounded-[4px] border border-border bg-background py-[11px] pr-[34px] pl-[15px] text-[14px] leading-[20px] text-foreground transition-colors focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none"
               >
-                <option value="CSE">CSE (Computer Science)</option>
-                <option value="IT">IT (Information Technology)</option>
-                <option value="ECE">ECE (Electronics &amp; Communication)</option>
+                {BRANCHES.map((branch) => (
+                  <option key={branch.value} value={branch.value}>
+                    {branch.label}
+                  </option>
+                ))}
               </select>
               <span
                 aria-hidden="true"

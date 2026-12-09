@@ -1,19 +1,20 @@
+import type { Metadata } from "next";
 import { connectDB } from "@/lib/db";
+import { getAdmin } from "@/lib/admin";
 import AuditLog from "@/models/AuditLog";
-import { headers } from "next/headers";
+
+export const metadata: Metadata = {
+  title: "Audit logs",
+  robots: { index: false, follow: false },
+};
 
 // Force Next.js to dynamically render this page on every request
 export const dynamic = "force-dynamic";
 
 export default async function AuditLogPage() {
   // 1. Superadmin Authorization Check
-  // In a real application, you would use next-auth's `getServerSession` or similar here.
-  // For now, we mock the auth check by looking for a specific request header.
-  const headersList = await headers();
-  const userRole = headersList.get("x-user-role");
-
-  // If the user isn't a superadmin, deny access
-  if (userRole !== "superadmin") {
+  // Only a signed-in member named in ADMIN_EMAILS gets past this point.
+  if (!(await getAdmin())) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="p-8 text-center bg-red-50 dark:bg-red-950/20 rounded-xl border border-red-200 dark:border-red-900">

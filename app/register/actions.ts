@@ -6,11 +6,13 @@ import { redirect } from "next/navigation"
 import { headers } from "next/headers"
 import { after } from "next/server"
 import bcrypt from "bcryptjs";
-import crypto from "crypto";
-import { redisClient, limit } from "@/lib/ratelimit";
+import { limit } from "@/lib/ratelimit";
 import { sendEmail } from "@/lib/email";
 import { getMongoClient } from "@/lib/mongodb";
-import { getClientIp, isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
+import { isIiitlEmail, normalizeEmail, passwordProblem } from "@/lib/auth-utils";
+import { isBranch } from "@/lib/branches";
+import { clientIpKey } from "@/lib/client-ip";
+import { discardPendingRegistration, savePendingRegistration } from "@/lib/pending-registration";
 
 export type RegistrationState = { success: boolean; message: string } | null;
 
@@ -19,6 +21,11 @@ class RegistrationError extends Error {}
 
 const CHECK_EMAIL_MESSAGE = "Check your email to verify your account.";
 
+const MAX_NAME_LENGTH = 100;
+
+/** Control characters: line breaks, tabs, escapes. Never part of a name. */
+const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F-\u009F]/;
+
 export async function handleRegistration(
   prevState: RegistrationState,
   formData: FormData
@@ -26,8 +33,6 @@ export async function handleRegistration(
   try {
     const authUrl = process.env.AUTH_URL;
     if (!authUrl) throw new Error("Server configuration error: AUTH_URL is missing.");
-    const redis = redisClient;
-    if (!redis) throw new Error("Server configuration error: Redis is required for registration.");
 
     const email = normalizeEmail(formData.get("email"));
     const rawPassword = formData.get("password");
@@ -48,10 +53,16 @@ export async function handleRegistration(
 
     if (!isIiitlEmail(email)) throw new RegistrationError("Please use your @iiitl.ac.in email address.");
 
-    // 2. Validate password and graduation year
-    if (password.length < 8) throw new RegistrationError("Password must be at least 8 characters long.");
+    // 2. Validate name, branch, password and graduation year
+    if (name.length > MAX_NAME_LENGTH || CONTROL_CHARACTERS.test(name)) {
+      throw new RegistrationError(`Please enter your name in ${MAX_NAME_LENGTH} characters or fewer.`);
+    }
+    if (!isBranch(branch)) throw new RegistrationError("Please choose your branch.");
 
-    const yearParsed = parseInt(rawGradYear.trim(), 10);
+    const passwordError = passwordProblem(password);
+    if (passwordError) throw new RegistrationError(passwordError);
+
+    const yearParsed = /^\d{4}$/.test(rawGradYear.trim()) ? Number(rawGradYear.trim()) : NaN;
     const currentYear = new Date().getFullYear();
     // IIITL's first batch graduated around 2018; allow a few years ahead for current students.
     if (isNaN(yearParsed) || yearParsed < 2018 || yearParsed > currentYear + 8) {
@@ -59,7 +70,7 @@ export async function handleRegistration(
     }
 
     // 3. Rate limit by IP (spam bots) and by email (inbox bombing)
-    const ip = getClientIp(await headers());
+    const ip = clientIpKey(await headers());
     const ipLimit = await limit(`verify_ip_${ip}`, { maxRequests: 5, window: "1h" });
     if (!ipLimit.success) throw new RegistrationError("Too many registration attempts. Please try again later.");
 
@@ -74,42 +85,44 @@ export async function handleRegistration(
     const db = (await getMongoClient()).db();
     const existingUser = await db.collection("users").findOne({ email }, { projection: { _id: 1 } });
     if (existingUser) {
+      const loginUrl = new URL("/login", authUrl);
       after(() => sendEmail({
         to: email,
         subject: "You already have an IIITL Alumni account",
-        text: `Someone tried to register with this email, but you already have an account. Sign in at ${authUrl}/login. If this wasn't you, you can ignore this email.`,
+        text: `Someone tried to register with this email, but you already have an account. Sign in at ${loginUrl}. If this wasn't you, you can ignore this email.`,
       }));
       return { success: true, message: CHECK_EMAIL_MESSAGE };
     }
 
     // 6. Hold the pending user until the email is verified
-    const token = crypto.randomUUID();
-
-    const pendingUser = {
+    const token = await savePendingRegistration({
       email,
       name,
       branch,
       graduationYear: yearParsed,
       hashedPassword,
-    };
+    });
 
-    await redis.set(`verify_${token}`, JSON.stringify(pendingUser), { ex: 24 * 60 * 60 });
-
-    const verifyUrl = `${authUrl}/api/verify-email?token=${token}`;
+    // The link opens a page that asks for the password chosen above. Opening
+    // it is not enough to create the account: that takes the person who
+    // filled in this form, so nobody can sign up in someone else's name and
+    // have a stray click (or a mail scanner following links) finish it.
+    const verifyUrl = new URL("/verify-email", authUrl);
+    verifyUrl.searchParams.set("token", token);
 
     after(async () => {
       try {
         const sent = await sendEmail({
           to: email,
           subject: "Verify your IIITL Alumni Account",
-          text: `Click here to verify your account: ${verifyUrl}`,
-          html: `<a href="${verifyUrl}">Verify Account</a>`
+          text: `Open this link and enter the password you chose to finish creating your account: ${verifyUrl}\n\nIf you didn't sign up, you can ignore this email. Nobody can finish signing up without that password.`,
+          html: `<p><a href="${verifyUrl}">Verify your account</a></p><p>You'll be asked for the password you chose when signing up.</p><p>If you didn't sign up, you can ignore this email. Nobody can finish signing up without that password.</p>`
         });
 
         if (!sent) throw new Error("Failed to send verification email.");
       } catch (error) {
         console.error({ severity: "ERROR", event: "REGISTRATION_EMAIL_FAILED", error });
-        await redis.del(`verify_${token}`);
+        await discardPendingRegistration(token);
       }
     });
 
