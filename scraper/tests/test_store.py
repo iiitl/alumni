@@ -1,0 +1,123 @@
+import datetime as dt
+
+import mongomock
+import pytest
+
+from alumni_scraper.sources import SourceRow
+from alumni_scraper.store import DONE, FAILED, NOT_FOUND, QUEUED, Store, utcnow
+
+
+@pytest.fixture
+def store():
+    s = Store(mongomock.MongoClient(tz_aware=True)["test"])
+    s.ensure_indexes()
+    return s
+
+
+def row(slug, file="a.xlsx", line=2, **fields):
+    return SourceRow(file=file, sheet="Sheet1", row=line, slug=slug, fields=fields)
+
+
+def test_import_queues_new_profiles_and_merges_sources(store):
+    assert store.import_rows([row("aarav", name="Aarav"), row("aarav", file="b.xlsx", line=9), row("ishita")]) == {
+        "new": 2, "updated": 0, "forgotten": 0}
+    doc = store.queue.find_one({"_id": "aarav"})
+    assert doc["state"] == QUEUED and doc["attempts"] == 0
+    assert doc["url"] == "https://www.linkedin.com/in/aarav/"
+    assert len(doc["sources"]) == 2
+
+    # Re-importing the same row replaces it rather than adding a copy, and keeps the state.
+    store.queue.update_one({"_id": "aarav"}, {"$set": {"state": DONE}})
+    assert store.import_rows([row("aarav", name="Aarav Mehta")]) == {"new": 0, "updated": 1, "forgotten": 0}
+    doc = store.queue.find_one({"_id": "aarav"})
+    assert doc["state"] == DONE
+    assert sorted(s.get("name", "") for s in doc["sources"]) == ["", "Aarav Mehta"]
+
+
+def test_next_item_prefers_untried_profiles(store):
+    store.import_rows([row("a"), row("b")])
+    store.mark_attempt("a", "2026-12-10")
+    store.mark_failed("a", "timeout")
+    assert store.next_item(max_attempts=3)["_id"] == "b"
+    store.mark_attempt("b", "2026-12-10")
+    store.mark_done("b", "b")
+    assert store.next_item(max_attempts=3) is None  # "a" failed just now: not retried yet
+    store.queue.update_one({"_id": "a"}, {"$set": {"lastAttemptAt": utcnow() - dt.timedelta(hours=7)}})
+    assert store.next_item(max_attempts=3)["_id"] == "a"
+    assert store.next_item(max_attempts=1) is None
+    assert store.daily_count("2026-12-10") == 2
+
+
+def test_undo_attempt(store):
+    store.import_rows([row("a")])
+    store.mark_attempt("a", "2026-12-10")
+    store.undo_attempt("a")
+    assert store.queue.find_one({"_id": "a"})["attempts"] == 0
+
+
+def test_upsert_alumni_creates_pending_and_leaves_claimed_alone(store):
+    now = utcnow()
+    assert store.upsert_alumni("aarav", {"name": "Aarav", "company": "Google"}, now) == "created"
+    doc = store.alumni.find_one({"linkedinSlug": "aarav"})
+    assert doc["verificationStatus"] == "pending"
+    assert doc["linkedinUrl"] == "https://www.linkedin.com/in/aarav/"
+
+    assert store.upsert_alumni("aarav", {"name": "Aarav", "company": "Stripe"}, now) == "updated"
+    assert store.alumni.find_one({"linkedinSlug": "aarav"})["company"] == "Stripe"
+
+    store.alumni.update_one({"linkedinSlug": "aarav"}, {"$set": {"verificationStatus": "claimed", "company": "Own"}})
+    assert store.upsert_alumni("aarav", {"name": "Aarav", "company": "Scraped"}, now) == "claimed"
+    assert store.alumni.find_one({"linkedinSlug": "aarav"})["company"] == "Own"
+    assert store.alumni.count_documents({}) == 1
+
+
+def test_lock_is_exclusive_until_released_or_expired(store):
+    ttl = dt.timedelta(minutes=30)
+    assert store.acquire_lock("vm-1", ttl)
+    assert store.acquire_lock("vm-1", ttl)  # the holder may re-acquire
+    assert not store.acquire_lock("vm-2", ttl)
+    store.release_lock("vm-1")
+    assert store.acquire_lock("vm-2", ttl)
+    store.state.update_one({"_id": "run-lock"}, {"$set": {"expiresAt": utcnow() - dt.timedelta(seconds=1)}})
+    assert store.acquire_lock("vm-3", ttl)
+
+
+def test_cooldown(store):
+    assert store.active_cooldown() is None
+    store.set_cooldown(utcnow() + dt.timedelta(hours=1), "HTTP 999")
+    assert store.active_cooldown()["reason"] == "HTTP 999"
+    store.set_cooldown(utcnow() - dt.timedelta(hours=1), "old")
+    assert store.active_cooldown() is None
+
+
+def test_requeue(store):
+    store.import_rows([row("a"), row("b"), row("c")])
+    store.mark_failed("a", "x")
+    store.mark_not_found("b", "404")
+    store.mark_done("c", "c")
+    store.queue.update_one({"_id": "c"}, {"$set": {"doneAt": utcnow() - dt.timedelta(days=200)}})
+    assert store.requeue(failed=True) == 1
+    assert store.requeue(older_than_days=180) == 1
+    assert store.counts() == {QUEUED: 2, DONE: 0, FAILED: 0, NOT_FOUND: 1}
+
+
+def test_import_records_degree_and_run_can_filter_on_it(store):
+    store.import_rows([row("mba", program="MBA (Digital Business)"), row("bt", rollNo="LCS2019001"),
+                       row("unknown")])
+    assert store.queue.find_one({"_id": "bt"})["degree"] == "B.Tech"
+    assert store.next_item(3, ["B.Tech"])["_id"] == "bt"
+    store.mark_done("bt", "bt")
+    assert store.next_item(3, ["B.Tech"]) is None
+    assert store.next_item(3)["_id"] in ("mba", "unknown")
+    assert store.counts_by_degree()["B.Tech"] == {DONE: 1}
+
+
+def test_no_consent_removes_everything_about_a_person(store):
+    store.import_rows([row("aarav"), row("ishita")])
+    store.save_snapshot("aarav", "aarav", {"topCard": {"name": "Aarav"}})
+    store.upsert_alumni("aarav", {"name": "Aarav"}, utcnow())
+    result = store.import_rows([row("ishita")], no_consent=["aarav"])
+    assert result["forgotten"] == 1
+    assert store.queue.find_one({"_id": "aarav"}) is None
+    assert store.snapshots.count_documents({}) == 0
+    assert store.alumni.count_documents({}) == 0

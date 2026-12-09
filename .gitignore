@@ -32,6 +32,18 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# alumni scraper (Python): virtualenv, saved LinkedIn session, caches, and the
+# alumni spreadsheets (personal data, never committed)
+/scraper/.venv/
+/scraper/state/
+/scraper/data/
+/scraper/*.xlsx
+/scraper/*.xls
+/scraper/*.csv
+__pycache__/
+.pytest_cache/
 
 # vercel
 .vercel
