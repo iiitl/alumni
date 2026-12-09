@@ -33,5 +33,8 @@ jobs:
       - name: typechecker
         run: pnpm exec tsc --noEmit
 
+      - name: unit tests
+        run: pnpm test
+
       - name: build
         run: pnpm run build
