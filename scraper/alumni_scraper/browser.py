@@ -231,6 +231,20 @@ class LinkedInBrowser:
         return response.body(), content_type
 
 
+def _fill_sign_in_form(page: Page, email: str, password: str) -> None:
+    """Fills and submits LinkedIn's sign-in form.
+
+    The current page gives its fields generated ids and keeps a hidden copy of
+    each, so they are found by what they are for. The older page had #username,
+    #password and a submit button.
+    """
+    page.locator('#username:visible, input[autocomplete~="username"]:visible').first.fill(email, timeout=5_000)
+    page.locator('#password:visible, input[autocomplete="current-password"]:visible').first.fill(
+        password, timeout=5_000)
+    page.locator("button[type=submit]:visible").or_(
+        page.get_by_role("button", name="Sign in", exact=True)).first.click(timeout=5_000)
+
+
 def interactive_login(settings: Settings, base_url: str = LINKEDIN, wait_minutes: int = 10) -> None:
     """Opens a visible browser at the LinkedIn sign-in page and saves the session once signed in.
 
@@ -245,9 +259,7 @@ def interactive_login(settings: Settings, base_url: str = LINKEDIN, wait_minutes
         page.goto(f"{base_url}/login", wait_until="domcontentloaded")
         if settings.linkedin_email and settings.linkedin_password:
             try:
-                page.locator("#username").fill(settings.linkedin_email, timeout=5_000)
-                page.locator("#password").fill(settings.linkedin_password, timeout=5_000)
-                page.locator("button[type=submit]").first.click(timeout=5_000)
+                _fill_sign_in_form(page, settings.linkedin_email, settings.linkedin_password)
             except PlaywrightError:
                 print("Could not fill the sign-in form automatically; type your details in the window.")
         print(f"Finish signing in in the browser window. Waiting up to {wait_minutes} minutes for the feed...")
