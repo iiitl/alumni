@@ -49,6 +49,17 @@ describe("limitLocally", () => {
     assert.equal(limitLocally("quiet", config, T0 + 2 * MINUTE).success, true);
   });
 
+  it("keeps a key that is still in use through a flood of other keys", () => {
+    const hourly = { maxRequests: 1, window: "1 h" } as const;
+    assert.equal(limitLocally("in-use", hourly, T0).success, true);
+    // More new keys than the store holds: the oldest unused ones make room.
+    for (let i = 0; i < 25_000; i++) {
+      limitLocally(`flood-${i}`, { maxRequests: 5, window: "1 m" }, T0 + i);
+      if (i % 1000 === 0) assert.equal(limitLocally("in-use", hourly, T0 + i).success, false);
+    }
+    assert.equal(limitLocally("in-use", hourly, T0 + 25_000).success, false);
+  });
+
   it("accepts every window unit, with or without a space", () => {
     for (const window of ["500 ms", "10s", "15m", "1 h", "1d"] as const) {
       assert.equal(limitLocally(`unit-${window}`, { maxRequests: 1, window }).success, true);

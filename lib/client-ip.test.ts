@@ -7,6 +7,7 @@ const headers = (values: Record<string, string>) => new Headers(values);
 describe("getClientIp", () => {
   afterEach(() => {
     delete process.env.VERCEL;
+    delete process.env.CLIENT_IP_HEADER;
   });
 
   it("trusts only the last x-forwarded-for entry behind a reverse proxy", () => {
@@ -21,9 +22,36 @@ describe("getClientIp", () => {
     assert.equal(a, b);
   });
 
-  it("falls back to x-real-ip, then to a shared bucket", () => {
-    assert.equal(getClientIp(headers({ "x-real-ip": "203.0.113.8" })), "203.0.113.8");
+  it("uses the shared bucket when the proxy's header is missing", () => {
     assert.equal(getClientIp(headers({})), "unknown");
+  });
+
+  it("ignores x-real-ip unless told to trust it", () => {
+    // Behind a proxy that sets only x-real-ip, x-forwarded-for is the client's own.
+    const request = headers({ "x-forwarded-for": "6.6.6.6", "x-real-ip": "203.0.113.8" });
+    assert.equal(getClientIp(request), "6.6.6.6");
+    assert.equal(getClientIp(headers({ "x-real-ip": "203.0.113.8" })), "unknown");
+
+    process.env.CLIENT_IP_HEADER = "X-Real-IP";
+    assert.equal(getClientIp(request), "203.0.113.8");
+  });
+
+  it("reads only the header named in CLIENT_IP_HEADER", () => {
+    process.env.CLIENT_IP_HEADER = "cf-connecting-ip";
+    const request = headers({
+      "cf-connecting-ip": "203.0.113.20",
+      "x-forwarded-for": "6.6.6.6, 198.51.100.1",
+      "x-real-ip": "198.51.100.1",
+    });
+    assert.equal(getClientIp(request), "203.0.113.20");
+    // The header is missing: nothing else is trusted in its place.
+    assert.equal(getClientIp(headers({ "x-forwarded-for": "6.6.6.6" })), "unknown");
+  });
+
+  it("drops a port the proxy added", () => {
+    assert.equal(getClientIp(headers({ "x-forwarded-for": "203.0.113.7:51234" })), "203.0.113.7");
+    assert.equal(getClientIp(headers({ "x-forwarded-for": "[2001:db8::1]:443" })), "2001:db8::1");
+    assert.equal(getClientIp(headers({ "x-forwarded-for": "[2001:db8::1]" })), "2001:db8::1");
   });
 
   it("uses the address Vercel reports when running there", () => {
@@ -37,7 +65,7 @@ describe("getClientIp", () => {
   it("rejects values that aren't shaped like an address", () => {
     assert.equal(getClientIp(headers({ "x-forwarded-for": "<script>alert(1)</script>" })), "unknown");
     assert.equal(getClientIp(headers({ "x-forwarded-for": "a".repeat(500) })), "unknown");
-    assert.equal(getClientIp(headers({ "x-real-ip": "login_ip_1.2.3.4" })), "unknown");
+    assert.equal(getClientIp(headers({ "x-forwarded-for": "login_ip_1.2.3.4" })), "unknown");
   });
 
   it("lowercases IPv6 so one address has one spelling", () => {

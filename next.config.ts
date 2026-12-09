@@ -5,6 +5,9 @@ import type { NextConfig } from "next";
  * a fresh nonce per request, so proxy.ts sets it.
  */
 const securityHeaders = [
+  // Browsers that have seen the site use HTTPS for it from then on. Vercel
+  // sends the same header itself; this covers any other host.
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
   // Don't let browsers guess a content type other than the one declared.
   { key: "X-Content-Type-Options", value: "nosniff" },
   // No other site may show these pages in a frame (clickjacking).

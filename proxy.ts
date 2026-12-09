@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientIpKey } from "@/lib/client-ip";
 import { limit, type RateLimitConfig } from "@/lib/ratelimit";
+import { routePath } from "@/lib/with-ratelimit";
 
 /**
  * Site-wide limits per client IP, as a backstop under everything the app
@@ -32,7 +33,7 @@ const LIMITS = {
 } satisfies Record<string, RateLimitConfig>;
 
 function limitFor(request: NextRequest): keyof typeof LIMITS {
-  const { pathname } = request.nextUrl;
+  const pathname = routePath(request.nextUrl.pathname);
   if (pathname.startsWith("/api/auth/")) return "auth";
   if (pathname === "/api" || pathname.startsWith("/api/")) return "api";
   if (request.method !== "GET" && request.method !== "HEAD") return "action";
@@ -104,9 +105,11 @@ export const config = {
   matcher: [
     /*
      * Everything except the build's own static files, the image optimizer and
-     * files served from public/ (matched by extension). Those are cheap to
-     * serve and would only add a proxy run per asset.
+     * the files in public/: those in public/figma, and files at the top level
+     * (matched by extension). They are cheap to serve and would only add a
+     * proxy run per asset. Deeper paths are never skipped, whatever they end
+     * in, so /events/anything.png is limited like any other page.
      */
-    "/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|txt|xml|webmanifest|woff2?)$).*)",
+    "/((?!_next/static|_next/image|figma/|[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|txt|xml|webmanifest|woff2?)$).*)",
   ],
 };

@@ -77,24 +77,10 @@ export async function handleRegistration(
     const emailLimit = await limit(`verify_email_${email}`, { maxRequests: 3, window: "1h" });
     if (!emailLimit.success) throw new RegistrationError("Verification emails are being sent too quickly. Please check your inbox or wait an hour.");
 
-    // 4. Hash before the existence check so both branches take similar time.
+    // 4. Hash and store the pending registration before looking whether the
+    // address is taken, so both cases do the same work and fail the same way
+    // (when Redis is down, say). The answer must not depend on who is a member.
     const hashedPassword = await bcrypt.hash(password, 10);
-
-    // 5. Existing members get a heads-up email instead of an error, so the
-    // form can't be used to find out who is registered.
-    const db = (await getMongoClient()).db();
-    const existingUser = await db.collection("users").findOne({ email }, { projection: { _id: 1 } });
-    if (existingUser) {
-      const loginUrl = new URL("/login", authUrl);
-      after(() => sendEmail({
-        to: email,
-        subject: "You already have an IIITL Alumni account",
-        text: `Someone tried to register with this email, but you already have an account. Sign in at ${loginUrl}. If this wasn't you, you can ignore this email.`,
-      }));
-      return { success: true, message: CHECK_EMAIL_MESSAGE };
-    }
-
-    // 6. Hold the pending user until the email is verified
     const token = await savePendingRegistration({
       email,
       name,
@@ -103,6 +89,26 @@ export async function handleRegistration(
       hashedPassword,
     });
 
+    // 5. Existing members get a heads-up email instead of an error, so the
+    // form can't be used to find out who is registered.
+    const db = (await getMongoClient()).db();
+    const existingUser = await db.collection("users").findOne({ email }, { projection: { _id: 1 } });
+    if (existingUser) {
+      const loginUrl = new URL("/login", authUrl);
+      after(async () => {
+        await discardPendingRegistration(token).catch((error) =>
+          console.error({ severity: "ERROR", event: "PENDING_REGISTRATION_DISCARD_FAILED", error })
+        );
+        await sendEmail({
+          to: email,
+          subject: "You already have an IIITL Alumni account",
+          text: `Someone tried to register with this email, but you already have an account. Sign in at ${loginUrl}. If this wasn't you, you can ignore this email.`,
+        });
+      });
+      return { success: true, message: CHECK_EMAIL_MESSAGE };
+    }
+
+    // 6. New address: send the link for the registration stored above.
     // The link opens a page that asks for the password chosen above. Opening
     // it is not enough to create the account: that takes the person who
     // filled in this form, so nobody can sign up in someone else's name and

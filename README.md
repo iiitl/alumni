@@ -113,7 +113,7 @@ alumni/
 ## Security
 
 - **Rate limits.** `proxy.ts` limits every request per client IP (pages, API routes, form posts), counted in each server's memory as a backstop. Sign-in, registration and email verification have tighter limits of their own, per IP and per account, next to the code they protect; those are counted in Upstash Redis so they hold across server instances (`lib/ratelimit.ts`). New API routes that write should also be wrapped in `withRateLimit` (`lib/with-ratelimit.ts`).
-- **Client IP.** Limits trust the address reported by Vercel, or elsewhere the last `X-Forwarded-For` entry, so a self-hosted copy must run behind a reverse proxy that sets that header (`lib/client-ip.ts`).
+- **Client IP.** Limits per IP are only as good as the address they see. On Vercel it comes from the platform. Elsewhere it is the last `X-Forwarded-For` entry, which is right behind one reverse proxy that appends to that header; behind anything else (Cloudflare, a proxy that sets only `X-Real-IP`, two proxies) set `CLIENT_IP_HEADER` to the header that carries the visitor's address (`lib/client-ip.ts`).
 - **Admins.** Admin pages and `/api/admin` routes are open only to signed-in members listed in `ADMIN_EMAILS`. Check with `getAdmin()` from `lib/admin.ts` in every admin page, action and route; never trust a request header for identity.
 - **Sign-up.** A verification link alone doesn't create an account: the page it opens asks for the password chosen at registration, so nobody can register someone else's address and have a stray click finish it.
 - **Headers.** Every response carries the headers in `next.config.ts`; pages also get a nonce-based Content Security Policy from `proxy.ts`. A new third-party script, font or frame has to be allowed there.

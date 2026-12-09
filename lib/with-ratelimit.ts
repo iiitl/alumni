@@ -2,6 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { clientIpKey } from "@/lib/client-ip";
 import { limit, type RateLimitConfig } from "@/lib/ratelimit";
 
+/**
+ * A request path as the router matches it. `/api/exampl%65` reaches the same
+ * route as `/api/example`, so it has to count in the same bucket.
+ */
+export function routePath(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
 type Options = Partial<RateLimitConfig> & {
   /**
    * What the limit is counted under, together with the client's IP. Defaults
@@ -35,7 +47,7 @@ export function withRateLimit<T extends unknown[]>(
   { key, maxRequests = 5, window = "1 m", store }: Options = {}
 ) {
   return async (req: NextRequest, ...args: T) => {
-    const identifier = `${key ?? req.nextUrl.pathname}:${clientIpKey(req.headers)}`;
+    const identifier = `${key ?? routePath(req.nextUrl.pathname)}:${clientIpKey(req.headers)}`;
 
     const { success, retryAfter } = await limit(identifier, { maxRequests, window, store });
 

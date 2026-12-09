@@ -52,14 +52,20 @@ const localWindows = new Map<string, LocalWindow>();
 /** Caps the memory the local store can use, whatever keys are thrown at it. */
 const LOCAL_MAX_KEYS = 20_000;
 
+/**
+ * Makes room once the store is full: drops the keys whose windows are over,
+ * and if that isn't enough, the ones unused for longest (a Map iterates in
+ * insertion order, and every use moves its key to the end). It clears a tenth
+ * of the store beyond what is needed, so a flood of new keys triggers this
+ * once per couple of thousand keys, not once per key.
+ */
 function pruneLocalWindows(now: number) {
   for (const [id, entry] of localWindows) {
     if (now >= entry.start + 2 * entry.size) localWindows.delete(id);
   }
-  // Still too many live keys: drop the ones untouched for longest (a Map
-  // iterates in insertion order, and each new window re-inserts its key).
+  const target = LOCAL_MAX_KEYS * 0.9;
   for (const id of localWindows.keys()) {
-    if (localWindows.size <= LOCAL_MAX_KEYS) break;
+    if (localWindows.size <= target) break;
     localWindows.delete(id);
   }
 }
@@ -80,10 +86,11 @@ export function limitLocally(key: string, config: RateLimitConfig, now = Date.no
   if (!entry || entry.start !== start) {
     const previous = entry && entry.start === start - size ? entry.count : 0;
     entry = { start, size, count: 0, previous };
-    localWindows.delete(id);
-    localWindows.set(id, entry);
-    if (localWindows.size > LOCAL_MAX_KEYS) pruneLocalWindows(now);
   }
+  // Re-inserted on every use, which keeps the Map ordered by last use.
+  localWindows.delete(id);
+  localWindows.set(id, entry);
+  if (localWindows.size > LOCAL_MAX_KEYS) pruneLocalWindows(now);
 
   const reset = start + size;
   const used = entry.previous * (1 - (now - start) / size) + entry.count;
@@ -113,13 +120,25 @@ const ratelimitCache = new Map<string, Ratelimit>();
 const REDIS_TIMEOUT_MS = 1000;
 
 /**
- * After Redis fails or times out, it is left alone for this long and requests
- * are counted locally. Otherwise every request during an outage would wait
- * out the timeout before being served.
+ * After Redis fails or times out this many times in a row, it is left alone
+ * for a while and requests are counted locally. Otherwise every request
+ * during an outage would wait out the timeout before being served. One slow
+ * answer alone doesn't do it: switching to local counts forgets what Redis
+ * has counted, so that is kept for real outages.
  */
-const REDIS_RETRY_AFTER_MS = 30_000;
+const REDIS_FAILURES_BEFORE_PAUSE = 3;
+const REDIS_PAUSE_MS = 30_000;
 
+let redisFailures = 0;
 let redisDownUntil = 0;
+
+function noteRedisFailure() {
+  redisFailures += 1;
+  if (redisFailures >= REDIS_FAILURES_BEFORE_PAUSE) {
+    redisFailures = 0;
+    redisDownUntil = Date.now() + REDIS_PAUSE_MS;
+  }
+}
 
 function sharedLimiter(redis: Redis, config: RateLimitConfig): Ratelimit {
   // Retrieve existing rate limiter from cache, or create and cache a new one for this config
@@ -186,17 +205,19 @@ export async function limit(key: string, config: RateLimitConfig): Promise<RateL
   try {
     result = await sharedLimiter(redisClient, config).limit(key);
   } catch (error) {
-    redisDownUntil = Date.now() + REDIS_RETRY_AFTER_MS;
+    noteRedisFailure();
     logOccasionally('ERROR', 'RATE_LIMIT_REDIS_FAILED', 'Rate limiting fell back to memory: Redis failed.', error);
     return limitLocally(key, config);
   }
 
   // The library answers "allowed" when Redis takes too long. Count locally instead.
   if (result.reason === 'timeout') {
-    redisDownUntil = Date.now() + REDIS_RETRY_AFTER_MS;
+    noteRedisFailure();
     logOccasionally('ERROR', 'RATE_LIMIT_REDIS_FAILED', 'Rate limiting fell back to memory: Redis timed out.');
     return limitLocally(key, config);
   }
+
+  redisFailures = 0;
 
   // A key that keeps hitting its limit is worth a log line. Skipped when the
   // library's own cache blocked the request, so a flood of blocked requests

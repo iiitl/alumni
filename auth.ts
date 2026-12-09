@@ -81,21 +81,30 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         // Limit password guessing. Lives here rather than in the server action
         // so direct POSTs to /api/auth/callback/credentials are covered too.
-        // One bucket per IP (one IP trying many accounts) and one per IP and
-        // account (so other IPs can't use up a member's attempts).
+        // Three buckets, each checked only if the one before allowed the
+        // attempt, so a blocked source costs one lookup and leaves one key.
         const ip = clientIpKey(request.headers);
-        const [ipLimit, ipAccountLimit] = await Promise.all([
-          limit(`login_ip_${ip}`, { maxRequests: 20, window: "15m" }),
-          limit(`login_${ip}_${email}`, { maxRequests: 5, window: "15m" }),
-        ]);
-        if (!ipLimit.success || !ipAccountLimit.success) {
+
+        // 1. Per IP: one address trying many accounts.
+        const ipLimit = await limit(`login_ip_${ip}`, { maxRequests: 20, window: "15m" });
+        if (!ipLimit.success) {
           logRejectedSignIn("credentials_rate_limited", { email, ip });
           throw new RateLimitedSignin();
         }
 
-        // A third bucket per account, whatever the IP: guesses spread over
-        // many addresses still add up here. Checked last, so a single IP can
-        // only use the few attempts its own bucket allows.
+        // 2. Per IP and account: one address guessing at one member.
+        const ipAccountLimit = await limit(`login_${ip}_${email}`, { maxRequests: 5, window: "15m" });
+        if (!ipAccountLimit.success) {
+          logRejectedSignIn("credentials_rate_limited", { email, ip });
+          throw new RateLimitedSignin();
+        }
+
+        // 3. Per account, whatever the IP: guesses spread over many addresses
+        // still add up here. The price is that someone with several addresses
+        // can keep a member from signing in for as long as they keep it up
+        // (it takes 50 attempts an hour, and shows in the logs). Without this
+        // bucket the same person could guess without limit instead, which is
+        // worse. Raise the number if lockouts turn out to be the real problem.
         const accountLimit = await limit(`login_account_${email}`, { maxRequests: 50, window: "1h" });
         if (!accountLimit.success) {
           logRejectedSignIn("credentials_account_rate_limited", { email, ip });

@@ -1,6 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { createHash } from "crypto";
 import { AuthError } from "next-auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -41,13 +42,18 @@ export async function confirmRegistration(token: string, formData: FormData) {
 
   // Each attempt on a real token costs a bcrypt comparison. The per-token
   // bucket is the tight one; the per-IP one is loose because a whole campus
-  // can share an address.
+  // can share an address. The IP is checked first, so a blocked address
+  // can't leave a key behind for every token it makes up.
   const ip = clientIpKey(await headers());
-  const [ipLimit, tokenLimit] = await Promise.all([
-    limit(`verify_confirm_ip_${ip}`, { maxRequests: 60, window: "15m" }),
-    limit(`verify_confirm_${token}`, { maxRequests: 10, window: "15m" }),
-  ]);
-  if (!ipLimit.success || !tokenLimit.success) {
+  const ipLimit = await limit(`verify_confirm_ip_${ip}`, { maxRequests: 60, window: "15m" });
+  if (!ipLimit.success) {
+    retry("RateLimited");
+  }
+  // Counted under a hash: limiter keys show up in logs, and the token is half
+  // of what it takes to finish this sign-up.
+  const tokenHash = createHash("sha256").update(token).digest("hex").slice(0, 32);
+  const tokenLimit = await limit(`verify_confirm_${tokenHash}`, { maxRequests: 10, window: "15m" });
+  if (!tokenLimit.success) {
     retry("RateLimited");
   }
 
