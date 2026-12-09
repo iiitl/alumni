@@ -1,47 +1,180 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #0b1220;
-  --muted: #5b667a;
-  --surface: #f6f7fb;
-  --border: #e5e7eb;
-  --brand: #0f3a8a;       /* IIITL deep blue */
-  --brand-700: #0a2a66;
-  --brand-50: #eef3ff;
-  --accent: #c8a32e;       /* warm gold */
-  --accent-600: #a8881f;
+  /* Core surfaces & ink */
+  --background: #f6f4ee;
+  --foreground: #161719;
+  --muted: #575550;
+  --surface: #edeae1;
+  --surface-light: #dcdad4;
+  --border: #dfdad0;
+
+  /* Translucent overlays & hairlines */
+  --background-95: rgba(246, 244, 238, 0.95);
+  --background-90: rgba(246, 244, 238, 0.9);
+  --surface-50: rgba(237, 234, 225, 0.5);
+  --surface-30: rgba(237, 234, 225, 0.3);
+  --border-80: rgba(223, 218, 208, 0.8);
+  --border-60: rgba(223, 218, 208, 0.6);
+  --border-40: rgba(223, 218, 208, 0.4);
+
+  /* Brand & accent palette */
+  --brand: #244b5a;
+  --brand-700: #1e404e;
+  --brand-600: #325e70;
+  --brand-200: #a5ccde;
+  --brand-50: #edeae1;
+  --accent: #a33b2a;
+  --accent-600: #a33b2a;
+  --status-active: #059669;
 }
 
 @theme inline {
+  /* Colors */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-surface: var(--surface);
+  --color-surface-light: var(--surface-light);
   --color-border: var(--border);
+
+  --color-background-95: var(--background-95);
+  --color-background-90: var(--background-90);
+  --color-surface-50: var(--surface-50);
+  --color-surface-30: var(--surface-30);
+  --color-border-80: var(--border-80);
+  --color-border-60: var(--border-60);
+  --color-border-40: var(--border-40);
+
+  --color-paper: #f6f4ee;
+  --color-stone: #edeae1;
+  --color-ink: #161719;
+  --color-terracotta: #a33b2a;
+
   --color-brand: var(--brand);
   --color-brand-700: var(--brand-700);
+  --color-brand-600: var(--brand-600);
+  --color-brand-200: var(--brand-200);
   --color-brand-50: var(--brand-50);
   --color-accent: var(--accent);
   --color-accent-600: var(--accent-600);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-serif: var(--font-fraunces);
-}
+  --color-status-active: var(--status-active);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0f1c;
-    --foreground: #e8ecf5;
-    --muted: #97a1b5;
-    --surface: #111729;
-    --border: #1f2740;
-    --brand: #4f7cff;
-    --brand-700: #3358d6;
-    --brand-50: #131c38;
-    --accent: #e1bd47;
-    --accent-600: #b5942b;
-  }
+  /* Font families */
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", monospace;
+  --font-symbol: "Liberation Serif", Georgia, "Times New Roman", serif;
+
+  /* Font weights */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Typography scale */
+  --text-display: 56px;
+  --text-display--line-height: 61.6px;
+  --text-display--letter-spacing: -1.12px;
+  --text-display--font-weight: 400;
+
+  --text-heading: 40px;
+  --text-heading--line-height: 48px;
+  --text-heading--letter-spacing: -0.6px;
+  --text-heading--font-weight: 400;
+
+  --text-lead-title: 30px;
+  --text-lead-title--line-height: 41.25px;
+  --text-lead-title--letter-spacing: -0.3px;
+  --text-lead-title--font-weight: 400;
+
+  --text-card-title: 22px;
+  --text-card-title--line-height: 28.6px;
+  --text-card-title--letter-spacing: 0px;
+  --text-card-title--font-weight: 500;
+
+  --text-ledger-title: 22px;
+  --text-ledger-title--line-height: 27.5px;
+  --text-ledger-title--letter-spacing: 0px;
+  --text-ledger-title--font-weight: 500;
+
+  --text-story-title: 22px;
+  --text-story-title--line-height: 30.25px;
+  --text-story-title--letter-spacing: 0px;
+  --text-story-title--font-weight: 500;
+
+  --text-brand-title: 22px;
+  --text-brand-title--line-height: 22px;
+  --text-brand-title--letter-spacing: -0.55px;
+  --text-brand-title--font-weight: 600;
+
+  --text-hero-sub: 18px;
+  --text-hero-sub--line-height: 29.25px;
+  --text-hero-sub--letter-spacing: -0.09px;
+  --text-hero-sub--font-weight: 400;
+
+  --text-nav-active: 16px;
+  --text-nav-active--line-height: 24px;
+  --text-nav-active--letter-spacing: 0px;
+  --text-nav-active--font-weight: 500;
+
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 24.38px;
+  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg--font-weight: 400;
+
+  --text-action: 14px;
+  --text-action--line-height: 18.2px;
+  --text-action--letter-spacing: 0.14px;
+  --text-action--font-weight: 500;
+
+  --text-event-date: 14px;
+  --text-event-date--line-height: 18.2px;
+  --text-event-date--letter-spacing: 0.35px;
+  --text-event-date--font-weight: 600;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18.85px;
+  --text-body-sm--letter-spacing: 0.065px;
+  --text-body-sm--font-weight: 400;
+
+  --text-meta: 12px;
+  --text-meta--line-height: 16px;
+  --text-meta--letter-spacing: 0px;
+  --text-meta--font-weight: 400;
+
+  --text-kicker: 11px;
+  --text-kicker--line-height: 13.2px;
+  --text-kicker--letter-spacing: 1.54px;
+  --text-kicker--font-weight: 600;
+
+  --text-label: 11px;
+  --text-label--line-height: 13.2px;
+  --text-label--letter-spacing: 0.55px;
+  --text-label--font-weight: 600;
+
+  --text-index: 11px;
+  --text-index--line-height: 13.2px;
+  --text-index--letter-spacing: 0.88px;
+  --text-index--font-weight: 700;
+
+  --text-badge: 11px;
+  --text-badge--line-height: 13.2px;
+  --text-badge--letter-spacing: 1.1px;
+  --text-badge--font-weight: 600;
+
+  /* Border radii */
+  --radius-tag: 2px;
+  --radius-card: 4px;
+  --radius-button: 4px;
+  --radius-pill: 12px;
+
+  /* Shadows & effects */
+  --shadow-button: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --drop-shadow-button: 0 1px 1px rgba(0, 0, 0, 0.05);
+  --blur-header: 4px;
 }
 
 html,
@@ -51,10 +184,46 @@ body {
 }
 
 body {
-  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", Roboto,
-    Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
+  font-variation-settings: "opsz" 14;
 }
 
 .font-serif {
-  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  font-family: var(--font-serif);
+  font-variation-settings: normal;
+}
+
+select.appearance-none {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+select.appearance-none::picker-icon,
+select.appearance-none::-ms-expand {
+  display: none;
+}
+
+details.faq-item > summary {
+  list-style: none;
+}
+
+details.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.faq-item::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+details.faq-item:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details.faq-item::details-content {
+    transition: block-size 0.25s ease-in-out, content-visibility 0.25s ease-in-out allow-discrete;
+  }
 }

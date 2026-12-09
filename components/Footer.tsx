@@ -1,68 +1,60 @@
 import Link from "next/link";
-import Image from "next/image";
 
 const cols: { title: string; links: { href: string; label: string }[] }[] = [
   {
-    title: "Network",
+    title: "THE NETWORK",
     links: [
-      { href: "/directory", label: "Alumni Directory" },
-      { href: "/jobs", label: "Job Board" },
+      { href: "/directory", label: "Directory" },
+      { href: "/directory", label: "Batches" },
+      { href: "/events", label: "Chapters" },
+      { href: "/giving", label: "Mentorship" },
     ],
   },
   {
-    title: "Engage",
+    title: "PROGRAMS",
     links: [
+      { href: "/news", label: "Founders Club" },
+      { href: "/giving", label: "Tech Grants" },
+      { href: "/giving", label: "Student Fund" },
       { href: "/events", label: "Events" },
-      { href: "/news", label: "News" },
-      { href: "/gallery", label: "Gallery" },
-      { href: "/giving", label: "Give Back" },
     ],
   },
   {
-    title: "About",
+    title: "AXIOS & IIITL",
     links: [
-      { href: "/about", label: "About this project" },
-      { href: "/contact", label: "Contact" },
+      { href: "/about", label: "Axios Technical Society" },
+      { href: "/events", label: "Hackathons" },
+      { href: "/about", label: "Campus" },
+      { href: "/news", label: "Research" },
+    ],
+  },
+  {
+    title: "LEDGER",
+    links: [
+      { href: "/about", label: "Constitution" },
+      { href: "/about", label: "Code of Conduct" },
+      { href: "/about#governance", label: "Privacy" },
+      { href: "/contact", label: "Annual Report" },
     ],
   },
 ];
 
 export function Footer() {
   return (
-    <footer className="mt-20 border-t border-border bg-surface">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <Image
-                src="/IIITL_LOGO.svg"
-                alt="IIIT Lucknow Alumni Network Logo"
-                width={36}
-                height={36}
-                className="rounded-md"
-                style={{height: "auto" }}
-              />
-              <div className="font-serif text-lg font-semibold">
-                IIITL Alumni
-              </div>
-            </div>
-            <p className="mt-4 max-w-xs text-sm text-muted">
-              A community-built hub for IIIT Lucknow alumni and students.
-              Not an official body — just a place to stay connected.
-            </p>
-          </div>
-
+    <footer className="border-t border-border bg-surface">
+      <div className="mx-auto max-w-[1280px] px-6 py-[64px] lg:px-[48px]">
+        <div className="grid grid-cols-2 gap-[48px] border-b border-border pb-[49px] lg:grid-cols-4">
           {cols.map((col) => (
             <div key={col.title}>
-              <h4 className="text-sm font-semibold text-foreground">
+              <h4 className="mb-[15px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
                 {col.title}
               </h4>
-              <ul className="mt-4 space-y-3">
+              <ul className="space-y-[9px]">
                 {col.links.map((l) => (
-                  <li key={l.href}>
+                  <li key={l.label} className="pb-[0.84px]">
                     <Link
                       href={l.href}
-                      className="text-sm text-muted hover:text-brand"
+                      className="text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted transition-colors hover:text-foreground"
                     >
                       {l.label}
                     </Link>
@@ -73,29 +65,25 @@ export function Footer() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-border pt-6 sm:flex-row sm:items-center">
-          <p className="text-xs text-muted">
-            © {new Date().getFullYear()} IIITL Alumni — a community project.
+        <div className="flex flex-col items-start justify-between gap-6 pt-[32px] lg:flex-row lg:items-center">
+          <p className="max-w-[672px] text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
+            Made with{" "}
+            <span className="font-[family-name:var(--font-symbol)] text-accent">
+              ♦
+            </span>{" "}
+            by Axios — The Technical Society of IIIT Lucknow. Independent
+            community initiative, not an official institute body.
           </p>
-          <div className="flex gap-4 text-xs text-muted">
-            <Link href="/privacy" className="hover:text-brand">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-brand">
-              Terms
-            </Link>
-            <Link href="/contact" className="hover:text-brand">
-              Contact
-            </Link>
-          </div>
-        </div>
 
-        <div className="mt-6 border-t border-border pt-6 text-center">
-          <p className="text-xs text-muted">
-            Made with <span className="text-accent">♦</span> by{" "}
-            <span className="font-semibold text-foreground">Axios</span> — The
-            Technical Society of IIIT Lucknow
-          </p>
+          <div className="flex flex-wrap items-center gap-[16px]">
+            <span className="text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] text-muted">
+              © 2026 IIITL ALUMNI
+            </span>
+            <span className="h-[12px] w-px bg-border" aria-hidden="true" />
+            <span className="rounded-[2px] border border-border bg-background px-[9px] pt-[2px] pb-[3.19px] text-[11px] font-semibold leading-[13.2px] tracking-[1.1px] text-foreground">
+              V1.4 / 2026 EDITION
+            </span>
+          </div>
         </div>
       </div>
     </footer>

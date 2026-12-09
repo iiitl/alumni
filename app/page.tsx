@@ -1,298 +1,701 @@
 import Link from "next/link";
-import { Section, SectionHeading } from "@/components/Section";
+import Image from "next/image";
 import { events, news, featuredAlumni } from "@/lib/data";
 
+const indexArchiveRows = [
+  {
+    num: "01",
+    title: "Alumni Directory",
+    subtitle: "1,240+ verified graduates across 14 countries",
+    href: "/directory",
+  },
+  {
+    num: "02",
+    title: "Events & Reunions",
+    subtitle: "City chapters, hackathons & campus meetups",
+    href: "/events",
+  },
+  {
+    num: "03",
+    title: "Alumni Jobs Board",
+    subtitle: "Direct referrals & founder hiring lines",
+    href: "/jobs",
+  },
+  {
+    num: "04",
+    title: "Campus Dispatches",
+    subtitle: "Research, funding & student initiatives",
+    href: "/news",
+  },
+];
+
+const missionPillars = [
+  {
+    num: "01",
+    label: "CONGREGATION",
+    title: "Connect Across Cohorts",
+    body: "Bridging the gap between the founding 2015 batch and newly minted graduates in one shared directory.",
+  },
+  {
+    num: "02",
+    label: "CAREERS",
+    title: "Hire & Get Hired",
+    body: "High-trust referrals and direct founder introductions to top tech and research institutions globally.",
+  },
+  {
+    num: "03",
+    label: "COLLABORATION",
+    title: "Contribute & Mentor",
+    body: "Direct mentorship for Axios hackathons, open-source cohorts, and student project reviews.",
+  },
+  {
+    num: "04",
+    label: "RECOGNITION",
+    title: "Celebrate Achievements",
+    body: "Documenting breakthrough papers, startup exits, and transformative career transitions.",
+  },
+];
+
+const spotlightPortraits = [
+  {
+    src: "/figma/aarav-mehta.png",
+    accentColor: "text-accent",
+    bio: "Specializing in geometric deep learning and robotic vision.",
+    cityLabel: "ZURICH, CH",
+  },
+  {
+    src: "/figma/ananya-sharma.png",
+    accentColor: "text-brand",
+    bio: "Designing collaboration workflows for 10M+ daily engineers.",
+    cityLabel: "SYDNEY, AU",
+  },
+  {
+    src: "/figma/rohan-varma.png",
+    accentColor: "text-accent",
+    bio: "Building distributed data pipelines; raised $4.2M Series Seed.",
+    cityLabel: "SAN FRANCISCO, US",
+  },
+  {
+    src: "/figma/pooja-nambiar.png",
+    accentColor: "text-brand",
+    bio: "Working on low-latency systems and Android core infrastructure.",
+    cityLabel: "BENGALURU, IN",
+  },
+];
+
+const eventStyles = [
+  {
+    rowClass: "bg-surface-30 border-l-4 border-accent pl-[36px] pr-[32px] py-[32px]",
+    tagClass: "text-accent",
+    iconSrc: "/figma/icon-pin-terracotta.svg",
+    ctaLabel: "RSVP",
+    ctaClass: "font-semibold text-accent",
+  },
+  {
+    rowClass: "border-t border-border px-[32px] pt-[33px] pb-[32px]",
+    tagClass: "text-brand",
+    iconSrc: "/figma/icon-pin-teal.svg",
+    ctaLabel: "Register",
+    ctaClass: "font-medium text-foreground",
+  },
+  {
+    rowClass: "border-t border-border px-[32px] pt-[33px] pb-[32px]",
+    tagClass: "text-muted",
+    iconSrc: "/figma/icon-video.svg",
+    ctaLabel: "Add to Calendar",
+    ctaClass: "font-medium text-foreground",
+  },
+];
+
+function formatLedgerDate(isoDate: string) {
+  return new Date(`${isoDate}T00:00:00Z`)
+    .toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    })
+    .toUpperCase();
+}
+
+function formatLongDate(isoDate: string) {
+  return new Date(`${isoDate}T00:00:00Z`)
+    .toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    })
+    .toUpperCase();
+}
+
 export default function HomePage() {
+  const leadNews = news[0];
+  const secondaryNews = news.slice(1, 3);
+
   return (
-    <>
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-brand-50 to-background">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 1px 1px, var(--brand) 1px, transparent 0)",
-            backgroundSize: "28px 28px",
-          }}
-        />
-        <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-          <div className="grid items-center gap-12 lg:grid-cols-2">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/70 px-3 py-1 text-xs font-medium text-brand">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                A community project by Axios, IIITL
+    <div className="bg-background text-foreground">
+      {/* SECTION 1: ASYMMETRIC EDITORIAL HERO */}
+      <section className="border-b border-border bg-background px-6 pt-[64px] pb-[65px] lg:px-[48px]">
+        <div className="mx-auto max-w-[1184px]">
+          <div className="grid grid-cols-1 items-stretch gap-[48px] lg:grid-cols-12">
+            {/* Left Column: Editorial Statement (7 cols) */}
+            <div className="flex flex-col justify-between lg:col-span-7 lg:h-full">
+              <div className="flex flex-col gap-[22.8px] pb-[32px]">
+                <div className="flex items-center gap-[8px]">
+                  <span
+                    className="size-[6px] shrink-0 rounded-[12px] bg-accent"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-muted">
+                    COMMUNITY PROJECT BY AXIOS · IIIT LUCKNOW
+                  </span>
+                </div>
+
+                <h1 className="font-serif text-[40px] font-normal leading-[1.1] tracking-[-1.12px] text-foreground sm:text-[56px] sm:leading-[61.6px]">
+                  A home for IIIT Lucknow
+                  <br className="hidden sm:inline" /> alumni and students.
+                </h1>
+
+                <p className="max-w-[576px] text-[18px] font-normal leading-[29.25px] tracking-[-0.09px] text-muted">
+                  A community-built platform to reconnect with batchmates, track
+                  alumni trajectories across the globe, discover insider
+                  opportunities, and support campus initiatives.
+                </p>
               </div>
-              <h1 className="mt-6 font-serif text-4xl font-semibold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-                A home for{" "}
-                <span className="text-brand">IIIT Lucknow</span>
-                <br />
-                alumni and students.
-              </h1>
-              <p className="mt-5 max-w-xl text-lg text-muted">
-                IIITL doesn&apos;t have a central alumni platform yet. This is
-                a community-built attempt to fix that — a place for graduates
-                and current students to find each other, share opportunities,
-                and stay in touch after college.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+
+              <div className="flex flex-wrap items-center gap-[24px] pt-[8px]">
                 <Link
                   href="/register"
-                  className="inline-flex h-11 items-center rounded-md bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-700 transition-colors"
+                  className="inline-flex items-center justify-center rounded-[4px] bg-accent px-[24px] pt-[11.5px] pb-[11.69px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-white drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] transition-opacity hover:opacity-90"
                 >
                   Join the network
                 </Link>
                 <Link
                   href="/directory"
-                  className="inline-flex h-11 items-center rounded-md border border-border bg-background px-6 text-sm font-semibold text-foreground hover:border-brand hover:text-brand transition-colors"
+                  className="inline-flex items-center border-b border-foreground pb-[3px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-foreground transition-colors hover:border-accent hover:text-accent"
                 >
                   Browse directory →
                 </Link>
               </div>
-            </div>
 
-            <div className="relative">
-              <div className="rounded-2xl border border-border bg-background p-6 shadow-sm">
-                <div className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
-                  What&apos;s inside
-                </div>
-                <ul className="mt-4 space-y-3 text-sm">
-                  {[
-                    {
-                      title: "Alumni directory",
-                      body: "Search by batch, branch, company, or city.",
-                    },
-                    {
-                      title: "Events",
-                      body: "Reunions, meetups, and community calls.",
-                    },
-                    {
-                      title: "Jobs board",
-                      body: "Roles shared by IIITL alumni.",
-                    },
-                    {
-                      title: "News & updates",
-                      body: "What alumni and students are up to.",
-                    },
-                  ].map((f) => (
-                    <li key={f.title} className="flex gap-3">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                      <div>
-                        <div className="font-medium text-foreground">
-                          {f.title}
-                        </div>
-                        <div className="text-muted">{f.body}</div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-5 rounded-xl border border-dashed border-border p-4 text-center">
-                  <div className="text-xs uppercase tracking-wider text-muted">
-                    Project status
-                  </div>
-                  <div className="mt-1 font-serif text-base font-semibold">
-                    Early — help wanted
-                  </div>
+              <div className="pt-[48px]">
+                <div className="flex flex-wrap items-center gap-x-[24px] gap-y-[12px] border-t border-border-80 pt-[25px]">
+                  <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
+                    CHAK GANJARIA CAMPUS
+                  </span>
+                  <span className="h-[8px] w-px bg-border" aria-hidden="true" />
+                  <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
+                    FOUNDED 2015
+                  </span>
+                  <span className="h-[8px] w-px bg-border" aria-hidden="true" />
+                  <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
+                    ACADEMIC LEDGER NO. 11
+                  </span>
                 </div>
               </div>
-              <div className="absolute -right-4 -top-4 hidden h-24 w-24 rounded-full bg-accent/20 blur-2xl lg:block" />
+            </div>
+
+            {/* Right Column: Archival Index Ledger (5 cols) */}
+            <div className="overflow-hidden rounded-[4px] border border-border bg-background lg:col-span-5">
+              <div className="flex items-center justify-between border-b border-border bg-surface px-[20px] pt-[14px] pb-[15px]">
+                <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-foreground">
+                  INDEX ARCHIVE · VOL. 2026
+                </span>
+                <span className="text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] text-muted">
+                  IIITL / AXIOS
+                </span>
+              </div>
+
+              <div>
+                {indexArchiveRows.map((row, idx) => (
+                  <Link
+                    key={row.num}
+                    href={row.href}
+                    className={`group flex items-start gap-[16px] px-[20px] transition-colors hover:bg-surface-30 ${
+                      idx === 0
+                        ? "py-[20px]"
+                        : "border-t border-border pt-[21px] pb-[20px]"
+                    }`}
+                  >
+                    <span className="pt-px text-[11px] font-bold leading-[13.2px] tracking-[0.55px] text-accent">
+                      {row.num}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-[12px]">
+                        <h3 className="font-serif text-[22px] font-medium leading-[27.5px] text-foreground transition-colors group-hover:text-accent">
+                          {row.title}
+                        </h3>
+                        <Image
+                          src="/figma/icon-arrow-up-right.svg"
+                          alt=""
+                          width={18}
+                          height={18}
+                          className="size-[18px] shrink-0"
+                        />
+                      </div>
+                      <p className="mt-[3px] text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
+                        {row.subtitle}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-[12px] border-t border-border bg-surface-50 px-[20px] pt-[13px] pb-[12px]">
+                <div className="flex items-center gap-[8px]">
+                  <span
+                    className="size-[8px] shrink-0 rounded-[12px] bg-status-active"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[11px] font-semibold leading-[13.2px] tracking-[0.88px] text-foreground">
+                    Status: Early release — contributors welcome
+                  </span>
+                </div>
+                <Link
+                  href="/contact"
+                  className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-accent hover:underline"
+                >
+                  CONTRIBUTE →
+                </Link>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Mission */}
-      <Section className="py-20">
-        <div className="grid gap-12 lg:grid-cols-3">
-          <div className="lg:col-span-1">
-            <SectionHeading
-              eyebrow="Our Mission"
-              title="A lifelong community of builders, scholars, and leaders."
-            />
-          </div>
-          <div className="grid gap-6 lg:col-span-2 sm:grid-cols-2">
-            {[
-              {
-                title: "Connect",
-                body: "Find batchmates, faculty, and alumni in your city, industry, or area of interest through the IIITL directory.",
-              },
-              {
-                title: "Hire",
-                body: "Post roles, find IIITL talent, and discover internships and full-time opportunities on the alumni job board.",
-              },
-              {
-                title: "Contribute",
-                body: "Support student innovation, research grants, and scholarships through the IIITL Alumni Fund.",
-              },
-              {
-                title: "Celebrate",
-                body: "Reunions, founders nights, regional meetups, and the annual Alumni Awards — all year, every year.",
-              },
-            ].map((p) => (
-              <div
-                key={p.title}
-                className="rounded-xl border border-border bg-background p-6"
-              >
-                <div className="font-serif text-xl font-semibold">
-                  {p.title}
-                </div>
-                <p className="mt-2 text-sm text-muted">{p.body}</p>
+      {/* SECTION 2: MISSION STRIP (HORIZONTAL EDITORIAL COLUMNS) */}
+      <section className="border-b border-border bg-background px-6 pt-[64px] pb-[65px] lg:px-[48px]">
+        <div className="mx-auto max-w-[1184px]">
+          <div className="grid grid-cols-1 items-start gap-[48px] lg:grid-cols-12">
+            {/* Left 30% (4 cols) */}
+            <div className="lg:col-span-4 lg:pr-[24px]">
+              <div className="mb-[12px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-accent">
+                OUR MISSION
               </div>
-            ))}
+              <h2 className="font-serif text-[34px] font-normal leading-[1.2] tracking-[-0.6px] text-foreground sm:text-[40px] sm:leading-[48px]">
+                A lifelong network of builders, scholars, and leaders.
+              </h2>
+              <p className="mt-[15.375px] text-[15px] font-normal leading-[23.25px] text-muted">
+                Established to sustain the intellectual momentum of IIIT Lucknow
+                beyond convocation. Owned, curated, and sustained by the alumni
+                body.
+              </p>
+            </div>
+
+            {/* Right 70% (8 cols): 2x2 Connected Grid */}
+            <div className="overflow-hidden rounded-[4px] border border-border bg-background lg:col-span-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2">
+                {missionPillars.map((pillar, idx) => {
+                  const isLeftCol = idx % 2 === 0;
+                  const isSecondRow = idx >= 2;
+                  return (
+                    <div
+                      key={pillar.num}
+                      className={`flex flex-col gap-[8px] p-[32px] ${
+                        isLeftCol ? "sm:border-r sm:border-border" : ""
+                      } ${
+                        isSecondRow
+                          ? "border-t border-border"
+                          : idx === 1
+                            ? "border-t border-border sm:border-t-0"
+                            : ""
+                      }`}
+                    >
+                      <div className="flex items-center gap-[8px]">
+                        <span className="text-[11px] font-bold leading-[13.2px] tracking-[0.88px] text-accent">
+                          {pillar.num}
+                        </span>
+                        <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
+                          {pillar.label}
+                        </span>
+                      </div>
+                      <h3 className="font-serif text-[22px] font-medium leading-[28.6px] text-foreground">
+                        {pillar.title}
+                      </h3>
+                      <p className="text-[13px] font-normal leading-[21.13px] tracking-[0.065px] text-muted">
+                        {pillar.body}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
-      </Section>
+      </section>
 
-      {/* Upcoming events */}
-      <section className="bg-surface py-20">
-        <Section>
-          <div className="flex items-end justify-between">
-            <SectionHeading
-              eyebrow="Upcoming"
-              title="Events on the calendar"
-              description="Reunions, fireside chats, webinars, and meetups — happening on campus and around the world."
-            />
+      {/* SECTION 3: UPCOMING EVENTS (CALENDAR LEDGER LAYOUT) */}
+      <section className="border-b border-border bg-background pt-[64px] pb-[65px]">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-[24px] px-6 lg:px-[48px]">
+          <div className="flex items-end justify-between gap-[24px] border-b border-border pt-[6px] pb-[17px]">
+            <div className="flex flex-col gap-[8px]">
+              <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-muted">
+                ALMANAC · 2026 CALENDAR
+              </span>
+              <h2 className="font-serif text-[34px] font-normal leading-[1.2] tracking-[-0.6px] text-foreground sm:text-[40px] sm:leading-[48px]">
+                Events on the calendar
+              </h2>
+            </div>
+
             <Link
               href="/events"
-              className="hidden text-sm font-semibold text-brand hover:underline sm:block"
+              className="inline-flex shrink-0 items-center gap-[4px] pb-[4px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-foreground transition-colors hover:text-accent"
             >
-              View all events →
+              <span>View all events</span>
+              <span className="font-[family-name:var(--font-symbol)]">→</span>
             </Link>
           </div>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {events.map((e) => (
-              <Link
-                key={e.slug}
-                href={`/events/${e.slug}`}
-                className="group rounded-xl border border-border bg-background p-6 transition-colors hover:border-brand"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="rounded-full bg-brand-50 px-2 py-1 font-medium text-brand">
-                    {e.type}
-                  </span>
-                  <time className="text-muted">
-                    {new Date(e.date).toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </time>
-                </div>
-                <h3 className="mt-4 font-serif text-xl font-semibold group-hover:text-brand">
-                  {e.title}
-                </h3>
-                <p className="mt-2 text-sm text-muted">{e.location}</p>
-                <p className="mt-3 text-sm text-foreground/80">{e.excerpt}</p>
-              </Link>
-            ))}
+          <div className="overflow-hidden rounded-[4px] border border-border bg-background">
+            {events.map((e, idx) => {
+              const style = eventStyles[idx] ?? eventStyles[1];
+              return (
+                <Link
+                  key={e.slug}
+                  href={`/events/${e.slug}`}
+                  className={`group block transition-colors hover:bg-surface-30 ${style.rowClass}`}
+                >
+                  <div className="grid grid-cols-1 items-center gap-[24px] md:grid-cols-12">
+                    {/* Date & Tag (3 cols) */}
+                    <div className="flex flex-col items-start gap-[8px] md:col-span-3">
+                      <span
+                        className={`inline-flex rounded-[2px] border border-border bg-surface px-[11px] pt-[4px] pb-[5.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] ${style.tagClass}`}
+                      >
+                        {e.type}
+                      </span>
+                      <time
+                        dateTime={e.date}
+                        className="text-[14px] font-semibold leading-[18.2px] tracking-[0.35px] text-foreground"
+                      >
+                        {formatLedgerDate(e.date)}
+                      </time>
+                    </div>
+
+                    {/* Main Details (7 cols) */}
+                    <div className="flex flex-col gap-[4px] md:col-span-7">
+                      <h3 className="font-serif text-[22px] font-medium leading-[28.6px] text-foreground transition-colors group-hover:text-accent">
+                        {e.title}
+                      </h3>
+                      <div className="flex items-center gap-[8px]">
+                        <Image
+                          src={style.iconSrc}
+                          alt=""
+                          width={16}
+                          height={16}
+                          className="size-[16px] shrink-0"
+                        />
+                        <span className="text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
+                          {e.location}
+                        </span>
+                      </div>
+                      <p className="max-w-[672px] pt-[4px] text-[13px] font-normal leading-[21.13px] tracking-[0.065px] text-muted">
+                        {e.excerpt}
+                      </p>
+                    </div>
+
+                    {/* Action Link (2 cols) */}
+                    <div className="flex items-center md:col-span-2 md:justify-end">
+                      <span
+                        className={`inline-flex items-center gap-[4px] text-[14px] leading-[18.2px] tracking-[0.14px] ${style.ctaClass}`}
+                      >
+                        <span>{style.ctaLabel}</span>
+                        <span className="font-[family-name:var(--font-symbol)]">
+                          →
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
-        </Section>
+        </div>
       </section>
 
-      {/* Featured alumni */}
-      <Section className="py-20">
-        <SectionHeading
-          eyebrow="Spotlight"
-          title="Alumni doing remarkable work"
-          description="A small slice of the global IIITL family making impact across tech, research, and entrepreneurship."
-        />
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {featuredAlumni.map((a) => (
-            <div
-              key={a.name}
-              className="rounded-xl border border-border bg-background p-6"
-            >
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 font-serif text-xl font-semibold text-brand">
-                {a.name
-                  .split(" ")
-                  .map((n) => n[0])
-                  .join("")}
+      {/* SECTION 4: ALUMNI SPOTLIGHT (ASYMMETRIC PORTRAIT STRIP) */}
+      <section className="border-b border-border bg-background pt-[64px] pb-[65px]">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-[32px] px-6 lg:px-[48px]">
+          <div className="flex flex-col justify-between gap-[24px] border-b border-border pt-[6px] pb-[17px] lg:flex-row lg:items-end">
+            <div className="flex flex-col gap-[8px]">
+              <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-accent">
+                COHORT IN FOCUS
+              </span>
+              <h2 className="font-serif text-[34px] font-normal leading-[1.2] tracking-[-0.6px] text-foreground sm:text-[40px] sm:leading-[48px]">
+                Alumni doing remarkable work
+              </h2>
+            </div>
+
+            <p className="max-w-[448px] text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
+              A glimpse into where IIIT Lucknow graduates build today —
+              spanning foundational AI, distributed systems, and consumer
+              technology.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-[24px] sm:grid-cols-2 lg:grid-cols-4">
+            {featuredAlumni.map((a, idx) => {
+              const portrait =
+                spotlightPortraits[idx] ?? spotlightPortraits[0];
+              return (
+                <article
+                  key={a.name}
+                  className="flex flex-col overflow-hidden rounded-[4px] border border-border bg-background"
+                >
+                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-surface">
+                    <Image
+                      src={portrait.src}
+                      alt={a.name}
+                      fill
+                      sizes="(min-width: 1024px) 278px, (min-width: 640px) 50vw, 100vw"
+                      className="object-cover"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-white mix-blend-saturation"
+                    />
+                    <div className="absolute top-[12px] left-[12px] rounded-[2px] border border-border bg-background-95 px-[9px] pt-[9px] pb-[7px]">
+                      <span className="block text-[11px] font-semibold leading-[13.2px] tracking-[1.1px] text-foreground">
+                        ’{a.batch.slice(-2)} {a.branch}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-1 flex-col justify-between border-t border-border px-[20px] pt-[21px] pb-[20px]">
+                    <div className="flex flex-col gap-px">
+                      <h3 className="font-serif text-[22px] font-medium leading-[28.6px] text-foreground">
+                        {a.name}
+                      </h3>
+                      <p
+                        className={`pb-[0.84px] text-[13px] font-medium leading-[18.85px] tracking-[0.065px] ${portrait.accentColor}`}
+                      >
+                        {a.role} · {a.company}
+                      </p>
+                      <p className="pt-[10.44px] text-[13px] font-normal leading-[17.88px] tracking-[0.065px] text-muted">
+                        {portrait.bio}
+                      </p>
+                    </div>
+
+                    <div className="pt-[16px]">
+                      <Link
+                        href="/directory"
+                        className="group flex items-center justify-between border-t border-border-60 pt-[17px]"
+                      >
+                        <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted transition-colors group-hover:text-foreground">
+                          {a.city.toUpperCase()}
+                        </span>
+                        <Image
+                          src="/figma/icon-arrow-sm.svg"
+                          alt=""
+                          width={16}
+                          height={16}
+                          className="size-[16px] shrink-0"
+                        />
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5: FROM THE DESK (NEWSPAPER-STYLE NEWS) */}
+      <section className="border-b border-border bg-background pt-[64px] pb-[65px]">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-[32px] px-6 lg:px-[48px]">
+          <div className="flex flex-col gap-[8px] border-b border-border pt-[6px] pb-[17px]">
+            <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-muted">
+              CAMPUS DISPATCHES &amp; ALUMNI NEWS
+            </span>
+            <h2 className="font-serif text-[34px] font-normal leading-[1.2] tracking-[-0.6px] text-foreground sm:text-[40px] sm:leading-[48px]">
+              From the Desk
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-[48px] lg:grid-cols-12">
+            {/* Left Column (7 cols): Lead Story */}
+            {leadNews && (
+              <article className="flex flex-col justify-between lg:col-span-7">
+                <div className="flex flex-col gap-[11.1px] pb-[24px]">
+                  <div className="relative aspect-video w-full overflow-hidden rounded-[4px] border border-border bg-surface">
+                    <Image
+                      src="/figma/news-lead.png"
+                      alt={leadNews.title}
+                      fill
+                      priority
+                      sizes="(min-width: 1024px) 671px, 100vw"
+                      className="object-cover"
+                    />
+                    <div className="absolute right-[12px] bottom-[12px] bg-background-90 px-[8px] pt-px pb-[2.19px]">
+                      <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-muted">
+                        AXIOS ARCHIVES · MARCH 2026
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-[8px] pt-[12.91px]">
+                    <time
+                      dateTime={leadNews.date}
+                      className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-accent"
+                    >
+                      {formatLongDate(leadNews.date)}
+                    </time>
+                    <span className="text-[12px] leading-[16px] text-muted">
+                      ·
+                    </span>
+                    <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
+                      {leadNews.category}
+                    </span>
+                    <span className="text-[12px] leading-[16px] text-muted">
+                      ·
+                    </span>
+                    <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-brand">
+                      STUDENT ENDOWMENT
+                    </span>
+                  </div>
+
+                  <h3 className="font-serif text-[26px] font-normal leading-[1.3] tracking-[-0.3px] text-foreground sm:text-[30px] sm:leading-[41.25px]">
+                    {leadNews.title}
+                  </h3>
+
+                  <p className="pt-[0.9px] text-[15px] font-normal leading-[24.38px] text-muted">
+                    {leadNews.excerpt}
+                  </p>
+                </div>
+
+                <div className="pt-[2.5px]">
+                  <Link
+                    href={`/news/${leadNews.slug}`}
+                    className="inline-flex items-center gap-[4px] border-b border-foreground pb-[3px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-foreground transition-colors hover:border-accent hover:text-accent"
+                  >
+                    <span>Read dispatch</span>
+                    <span className="font-[family-name:var(--font-symbol)]">
+                      →
+                    </span>
+                  </Link>
+                </div>
+              </article>
+            )}
+
+            {/* Right Column (5 cols): Stacked Stories */}
+            <div className="flex flex-col justify-between gap-[32px] lg:col-span-5 lg:border-l lg:border-border lg:pl-[41px]">
+              <div>
+                {secondaryNews.map((n, idx) => {
+                  const isFirst = idx === 0;
+                  return (
+                    <article
+                      key={n.slug}
+                      className={`flex flex-col gap-[8px] ${
+                        isFirst
+                          ? "pb-[34.5px]"
+                          : "border-t border-border pt-[33px] pb-[2.5px]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-[8px]">
+                        <time
+                          dateTime={n.date}
+                          className={`text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] ${
+                            isFirst ? "text-accent" : "text-brand"
+                          }`}
+                        >
+                          {formatLongDate(n.date)}
+                        </time>
+                        <span className="text-[12px] leading-[16px] text-muted">
+                          ·
+                        </span>
+                        <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
+                          {n.category}
+                        </span>
+                      </div>
+
+                      <h4 className="font-serif text-[22px] font-medium leading-[30.25px] text-foreground">
+                        {n.title}
+                      </h4>
+
+                      <p className="text-[13px] font-normal leading-[21.13px] tracking-[0.065px] text-muted">
+                        {n.excerpt}
+                      </p>
+
+                      <div className="pt-[10.5px]">
+                        <Link
+                          href={`/news/${n.slug}`}
+                          className="inline-flex items-center gap-[4px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-foreground transition-colors hover:text-accent"
+                        >
+                          <span>
+                            {isFirst ? "Read story" : "View photo gallery"}
+                          </span>
+                          <span className="font-[family-name:var(--font-symbol)]">
+                            →
+                          </span>
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-              <div className="mt-4 font-serif text-lg font-semibold">
-                {a.name}
+
+              <div className="pt-[32px]">
+                <div className="flex items-center justify-between gap-[16px] rounded-[4px] border border-border bg-surface p-[17px]">
+                  <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-foreground">
+                    SUBMIT A DISPATCH OR EXIT
+                  </span>
+                  <Link
+                    href="/contact"
+                    className="shrink-0 text-[11px] font-bold uppercase leading-[13.2px] tracking-[0.88px] text-accent hover:underline"
+                  >
+                    CONTRIBUTE →
+                  </Link>
+                </div>
               </div>
-              <div className="text-xs text-muted">
-                Batch of {a.batch} · {a.branch}
-              </div>
-              <div className="mt-3 text-sm text-foreground/80">
-                {a.role}
-                <br />
-                <span className="text-muted">
-                  {a.company} · {a.city}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 6: GIVE BACK BAND */}
+      <section className="bg-brand px-6 py-[64px] lg:px-[48px]">
+        <div className="mx-auto max-w-[1184px] rounded-[4px] border border-brand-600 bg-brand-700 p-8 lg:p-[49px]">
+          <div className="flex flex-col justify-between gap-[32px] lg:flex-row lg:items-center">
+            <div className="flex max-w-[672px] flex-col gap-[12px]">
+              <div className="flex items-center gap-[8px]">
+                <span
+                  className="size-[8px] shrink-0 rounded-[12px] bg-accent"
+                  aria-hidden="true"
+                />
+                <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-brand-200">
+                  ENDOWMENT · MENTORSHIP · COMMUNITY
                 </span>
               </div>
-            </div>
-          ))}
-        </div>
-      </Section>
 
-      {/* News */}
-      <section className="bg-surface py-20">
-        <Section>
-          <SectionHeading
-            eyebrow="From the desk"
-            title="Latest news & announcements"
-          />
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {news.map((n) => (
-              <Link
-                key={n.slug}
-                href={`/news/${n.slug}`}
-                className="group rounded-xl border border-border bg-background p-6 transition-colors hover:border-brand"
-              >
-                <div className="text-xs font-semibold uppercase tracking-wider text-accent-600">
-                  {n.category}
-                </div>
-                <h3 className="mt-3 font-serif text-lg font-semibold group-hover:text-brand">
-                  {n.title}
-                </h3>
-                <p className="mt-3 text-sm text-muted">{n.excerpt}</p>
-                <div className="mt-4 text-xs text-muted">
-                  {new Date(n.date).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </Section>
-      </section>
-
-      {/* Give back CTA */}
-      <Section className="py-24">
-        <div className="overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-brand to-brand-700 p-10 text-white sm:p-14">
-          <div className="grid items-center gap-8 lg:grid-cols-3">
-            <div className="lg:col-span-2">
-              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-                Give Back
-              </div>
-              <h2 className="mt-3 font-serif text-3xl font-semibold sm:text-4xl">
+              <h2 className="font-serif text-[34px] font-normal leading-[1.2] tracking-[-0.6px] text-background sm:text-[40px] sm:leading-[48px]">
                 Help the next generation of IIITL students dream bigger.
               </h2>
-              <p className="mt-4 max-w-2xl text-white/80">
-                Your contribution funds scholarships, research grants, and
-                student-led innovation. Every rupee compounds into opportunity.
+
+              <p className="text-[15px] font-normal leading-[24.38px] text-surface-light">
+                From hardship travel scholarships to funding open-source
+                research fellowships, every alumni contribution strengthens the
+                institute’s technical heritage.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3 lg:justify-end">
+
+            <div className="flex shrink-0 flex-wrap items-center gap-[16px]">
               <Link
                 href="/giving"
-                className="inline-flex h-11 items-center rounded-md bg-accent px-6 text-sm font-semibold text-brand-700 hover:bg-accent-600 transition-colors"
+                className="inline-flex items-center justify-center rounded-[4px] bg-accent px-[20px] pt-[11.5px] pb-[11.69px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-white drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] transition-opacity hover:opacity-90"
               >
-                Donate
+                Contribute to the Fund
               </Link>
               <Link
                 href="/directory"
-                className="inline-flex h-11 items-center rounded-md border border-white/30 bg-transparent px-6 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
+                className="inline-flex items-center justify-center rounded-[4px] border border-border-40 px-[21px] pt-[12.5px] pb-[12.69px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-background transition-colors hover:bg-white/10"
               >
-                Find alumni
+                Find Alumni Mentors
               </Link>
             </div>
           </div>
         </div>
-      </Section>
-    </>
+      </section>
+    </div>
   );
 }

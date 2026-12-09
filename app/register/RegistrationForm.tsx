@@ -8,58 +8,168 @@ export default function RegisterForm() {
   const [state, formAction, isPending] = useActionState(handleRegistration, null);
 
   return (
-    <form action={formAction} className="mt-6 grid gap-4 sm:grid-cols-2">
-      
-      {/* Display the message from the server action here! */}
-      {state?.message && (
-        <div className={`sm:col-span-2 p-3 rounded-md text-sm ${state.success ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
-          {state.message}
+    <form action={formAction} className="flex w-full flex-col gap-[24px]">
+      <div className="flex flex-col gap-[14px]">
+        {/* Display the message from the server action here! */}
+        {state?.message && (
+          <div
+            role={state.success ? "status" : "alert"}
+            className={`rounded-[4px] border p-[12px] text-[13px] leading-[19.5px] ${
+              state.success
+                ? "border-[#059669]/30 bg-[#059669]/10 text-[#059669]"
+                : "border-[#a33b2a]/30 bg-[#a33b2a]/10 text-[#a33b2a]"
+            }`}
+          >
+            {state.message}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-[4px]">
+          <label
+            htmlFor="name"
+            className="font-mono text-[12px] leading-[16px] font-medium tracking-[0.6px] text-[#161719] uppercase"
+          >
+            FULL NAME
+          </label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            required
+            autoComplete="name"
+            placeholder="e.g. Varun Khare"
+            className="w-full rounded-[4px] border border-[#dfdad0] bg-[#faf9f5] px-[15px] py-[12px] text-[14px] leading-[normal] text-[#161719] transition-colors placeholder:text-[#a8a29e] focus:border-[#244b5a] focus:ring-1 focus:ring-[#244b5a] focus:outline-none"
+          />
         </div>
-      )}
 
-      <div className="sm:col-span-2">
-        <label htmlFor="name" className="text-sm font-medium">Full name</label>
-        <input type="text" id="name" name="name" required className="mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm" />
-      </div>
-      <div className="sm:col-span-2">
-        <label htmlFor="email" className="text-sm font-medium">IIITL email</label>
-        <input type="email" id="email" name="email" required autoComplete="email" className="mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm" />
-      </div>
-      <div className="sm:col-span-2">
-        <label htmlFor="password" className="text-sm font-medium">Password</label>
-        <input type="password" id="password" name="password" minLength={8} required autoComplete="new-password" className="mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm" />
-      </div>
-      <div>
-        <label htmlFor="branch" className="text-sm font-medium">Branch</label>
-        <select id="branch" name="branch" className="mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm">
-          <option value="CSE">CSE</option>
-          <option value="IT">IT</option>
-          <option value="ECE">ECE</option>
-        </select>
-      </div>
-      <div>
-        <label htmlFor="graduationYear" className="text-sm font-medium">Graduation year</label>
-        <input type="number" id="graduationYear" name="graduationYear" required className="mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm" />
-      </div>
-      
-      <div className="sm:col-span-2">
-        <button type="submit" disabled={isPending} className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-          {isPending ? "Creating..." : "Create account"}
+        <div className="flex flex-col gap-[4px]">
+          <label
+            htmlFor="email"
+            className="font-mono text-[12px] leading-[16px] font-medium tracking-[0.6px] text-[#161719] uppercase"
+          >
+            IIITL EMAIL
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            required
+            autoComplete="username"
+            spellCheck={false}
+            placeholder="e.g. rollno@iiitl.ac.in or personal email"
+            className="w-full rounded-[4px] border border-[#dfdad0] bg-[#faf9f5] px-[15px] py-[12px] text-[14px] leading-[normal] text-[#161719] transition-colors placeholder:text-[#a8a29e] focus:border-[#244b5a] focus:ring-1 focus:ring-[#244b5a] focus:outline-none"
+          />
+          <p className="text-[11px] leading-[16.5px] text-[#6b6862]">
+            Use your @iiitl.ac.in or personal email (we verify against batch records).
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-[4px]">
+          <label
+            htmlFor="password"
+            className="font-mono text-[12px] leading-[16px] font-medium tracking-[0.6px] text-[#161719] uppercase"
+          >
+            PASSWORD
+          </label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            minLength={8}
+            required
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+            className="w-full rounded-[4px] border border-[#dfdad0] bg-[#faf9f5] px-[15px] py-[12px] text-[14px] leading-[normal] text-[#161719] transition-colors placeholder:text-[#a8a29e] focus:border-[#244b5a] focus:ring-1 focus:ring-[#244b5a] focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-[12px] pt-[2px] pb-[10px] sm:grid-cols-2">
+          <div className="flex flex-col gap-[4px]">
+            <label
+              htmlFor="branch"
+              className="font-mono text-[12px] leading-[16px] font-medium tracking-[0.6px] text-[#161719] uppercase"
+            >
+              BRANCH
+            </label>
+            <div className="relative w-full">
+              <select
+                id="branch"
+                name="branch"
+                className="w-full cursor-pointer appearance-none rounded-[4px] border border-[#dfdad0] bg-[#faf9f5] py-[11px] pr-[34px] pl-[15px] text-[14px] leading-[20px] text-[#161719] transition-colors focus:border-[#244b5a] focus:ring-1 focus:ring-[#244b5a] focus:outline-none"
+              >
+                <option value="CSE">CSE (Computer Science)</option>
+                <option value="IT">IT (Information Technology)</option>
+                <option value="ECE">ECE (Electronics &amp; Communication)</option>
+              </select>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-[10px]"
+              >
+                <img
+                  src="/figma/register/21183.svg"
+                  alt=""
+                  width={14}
+                  height={14}
+                  className="size-[14px]"
+                />
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-[4px]">
+            <label
+              htmlFor="graduationYear"
+              className="font-mono text-[12px] leading-[16px] font-medium tracking-[0.6px] text-[#161719] uppercase"
+            >
+              GRADUATION YEAR
+            </label>
+            <input
+              type="number"
+              id="graduationYear"
+              name="graduationYear"
+              inputMode="numeric"
+              required
+              placeholder="e.g. 2024"
+              className="w-full [appearance:textfield] rounded-[4px] border border-[#dfdad0] bg-[#faf9f5] px-[15px] py-[11px] font-mono text-[14px] leading-[20px] text-[#161719] transition-colors placeholder:text-[#a8a29e] focus:border-[#244b5a] focus:ring-1 focus:ring-[#244b5a] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={isPending}
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-[8px] rounded-[4px] bg-[#a33b2a] px-[16px] py-[10px] text-[14px] leading-[20px] font-medium text-white drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] transition-colors hover:bg-[#8c3224] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <span>{isPending ? "Creating..." : "Create account"}</span>
+          <span className="text-[12px] leading-[16px]" aria-hidden="true">
+            →
+          </span>
         </button>
       </div>
 
-      <div className="flex gap-2 items-center justify-center w-full text-sm text-muted sm:col-span-2">
-        <div className="h-px bg-border w-full"></div>
-        <div>or</div>
-        <div className="h-px bg-border w-full"></div>
+      <div className="flex items-center" aria-hidden="true">
+        <div className="h-px flex-1 border-t border-[#dfdad0]" />
+        <span className="bg-[#f6f4ee] px-[12px] font-mono text-[12px] leading-[16px] tracking-[0.6px] text-[#6b6862] uppercase">
+          OR
+        </span>
       </div>
-      <div className="sm:col-span-2">
-        <button formAction={signUpWithGoogle} formNoValidate type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-md bg-background border border-border text-sm font-semibold text-foreground hover:bg-surface">
-          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG icon */}
-          <span className="h-5 w-5 mr-1"><img src="/google.svg" alt="" className="w-full" /></span>
-          Sign up with Google
-        </button>
-      </div>
+
+      <button
+        formAction={signUpWithGoogle}
+        formNoValidate
+        type="submit"
+        className="inline-flex w-full cursor-pointer items-center justify-center gap-[12px] rounded-[4px] border border-[#dfdad0] bg-[#faf9f5] px-[17px] py-[11px] text-[14px] leading-[20px] font-medium text-[#161719] transition-colors hover:bg-[#edeae1]"
+      >
+        <img
+          src="/figma/register/358b0.svg"
+          alt=""
+          width={18}
+          height={18}
+          className="size-[18px] shrink-0"
+          aria-hidden="true"
+        />
+        <span>Sign up with Google</span>
+      </button>
     </form>
   );
 }

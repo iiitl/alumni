@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Section } from "@/components/Section";
 import { events } from "@/lib/data";
+import EventDetailActions from "@/app/events/[slug]/EventDetailActions";
 
 export function generateStaticParams() {
   return events.map((e) => ({ slug: e.slug }));
@@ -48,20 +49,12 @@ export default async function EventDetailPage(props: {
             Full event details, agenda, speakers, and RSVP form will be added
             here. This is a placeholder page generated from the events dataset.
           </p>
-          <div className="mt-8 flex gap-3">
-            <button
-              type="button"
-              className="inline-flex h-11 items-center rounded-md bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-700"
-            >
-              RSVP
-            </button>
-            <button
-              type="button"
-              className="inline-flex h-11 items-center rounded-md border border-border bg-background px-6 text-sm font-semibold hover:border-brand hover:text-brand"
-            >
-              Add to calendar
-            </button>
-          </div>
+          <EventDetailActions
+            title={event.title}
+            date={event.date}
+            location={event.location}
+            excerpt={event.excerpt}
+          />
         </div>
       </Section>
     </article>

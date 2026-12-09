@@ -61,7 +61,7 @@ export default async function SetupPasswordPage(
 
           <button
             type="submit"
-            className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand text-sm font-semibold text-white hover:bg-brand-700"
+            className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-md bg-brand text-sm font-semibold text-white hover:bg-brand-700"
           >
             Save Password & Log In
           </button>

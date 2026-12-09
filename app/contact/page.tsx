@@ -1,4 +1,5 @@
 import { PageHeader, Section } from "@/components/Section";
+import ContactForm from "@/app/contact/ContactForm";
 
 export const metadata = { title: "Contact" };
 
@@ -12,35 +13,7 @@ export default function ContactPage() {
       />
       <Section className="py-12">
         <div className="grid gap-10 lg:grid-cols-2">
-          <form className="space-y-4 rounded-xl border border-border bg-background p-6">
-            <div>
-              <label className="text-sm font-medium">Name</label>
-              <input
-                type="text"
-                className="mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium">Email</label>
-              <input
-                type="email"
-                className="mt-1 h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium">Message</label>
-              <textarea
-                rows={5}
-                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-              />
-            </div>
-            <button
-              type="button"
-              className="inline-flex h-11 items-center rounded-md bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-700"
-            >
-              Send message
-            </button>
-          </form>
+          <ContactForm />
 
           <div className="space-y-6">
             <div className="rounded-xl border border-border bg-surface p-6">
