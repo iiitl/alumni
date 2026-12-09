@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { redisClient } from "@/lib/ratelimit";
+import { redis as redisClient } from "@/lib/redis";
 import { isIiitlEmail, isSignupToken, normalizeEmail } from "@/lib/auth-utils";
 
 /**
