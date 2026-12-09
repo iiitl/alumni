@@ -9,6 +9,7 @@ import bcrypt from "bcryptjs";
 import { limit } from "@/lib/ratelimit";
 import { sendEmail } from "@/lib/email";
 import { reserveEmailSend } from "@/lib/email/quota";
+import { siteUrl } from "@/lib/site-url";
 import { getMongoClient } from "@/lib/mongodb";
 import { isIiitlEmail, normalizeEmail, passwordProblem } from "@/lib/auth-utils";
 import { isBranch } from "@/lib/branches";
@@ -32,7 +33,7 @@ export async function handleRegistration(
   formData: FormData
 ): Promise<RegistrationState> {
   try {
-    const authUrl = process.env.AUTH_URL;
+    const authUrl = siteUrl();
     if (!authUrl) throw new Error("Server configuration error: AUTH_URL is missing.");
 
     const email = normalizeEmail(formData.get("email"));
