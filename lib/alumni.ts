@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { cached } from "@/lib/cache";
 import { connectDB } from "@/lib/db";
 import Alumnus from "@/models/Alumnus";
 
@@ -68,42 +69,59 @@ function toPublic(doc: AlumnusFields): PublicAlumnus {
   };
 }
 
-/** Everyone listed in the directory, newest batch first. Read on every request. */
+/**
+ * The directory is public and read on every visit to the home page and the
+ * directory, so it is cached: without that, anyone could make the database
+ * scan the whole collection thousands of times a minute. The price is that a
+ * change (a new record, or one an admin rejected) shows up to
+ * `sharedSeconds + localSeconds` later, about 3 minutes.
+ */
+const DIRECTORY_CACHE = { localSeconds: 30, sharedSeconds: 150 };
+
+/** The listed records as stored, newest batch first. Cached; see above. */
+function listedRecords(): Promise<AlumnusFields[]> {
+  return cached("directory:v1", DIRECTORY_CACHE, async () => {
+    await connectDB();
+    const docs = await Alumnus.find(LISTED)
+      .select(PUBLIC_FIELDS)
+      .sort({ batch: -1, name: 1 })
+      .lean<AlumnusFields[]>();
+    // Plain data only: the cache stores JSON.
+    return docs.map((doc) => ({ ...doc, _id: String(doc._id) }));
+  });
+}
+
+/** Everyone listed in the directory, newest batch first. */
 export async function getDirectoryAlumni(): Promise<PublicAlumnus[]> {
   await connection();
-  await connectDB();
-  const docs = await Alumnus.find(LISTED)
-    .select(PUBLIC_FIELDS)
-    .sort({ batch: -1, name: 1 })
-    .lean<AlumnusFields[]>();
-  return docs.map(toPublic);
+  // toPublic runs on the way out of the cache too, so its checks on links
+  // apply to whatever the cache held.
+  return (await listedRecords()).map(toPublic);
 }
+
+const filled = (value: unknown) => typeof value === "string" && value !== "";
 
 /**
  * A few listed alumni with a current role, picked at random on each request,
- * for the home page. Returns none if the database can't be reached, so the
- * rest of the page still renders.
+ * for the home page. Returns none if the directory can't be read, so the rest
+ * of the page still renders.
  */
 export async function getSpotlightAlumni(count = 4): Promise<PublicAlumnus[]> {
   await connection();
   try {
-    await connectDB();
-    const docs = await Alumnus.aggregate<AlumnusFields>([
-      {
-        $match: {
-          ...LISTED,
-          role: { $type: "string", $ne: "" },
-          company: { $type: "string", $ne: "" },
-        },
-      },
-      { $sample: { size: count } },
-      {
-        $project: Object.fromEntries(
-          PUBLIC_FIELDS.split(" ").map((field) => [field, 1])
-        ),
-      },
-    ]);
-    return docs.map(toPublic);
+    const candidates = (await listedRecords()).filter(
+      (doc) => filled(doc.role) && filled(doc.company)
+    );
+    // A partial shuffle: pick `count` different records without copying more than once.
+    const pool = [...candidates];
+    const picked: AlumnusFields[] = [];
+    while (picked.length < count && pool.length > 0) {
+      const index = Math.floor(Math.random() * pool.length);
+      picked.push(pool[index]);
+      pool[index] = pool[pool.length - 1];
+      pool.pop();
+    }
+    return picked.map(toPublic);
   } catch (error) {
     console.error({ severity: "ERROR", event: "SPOTLIGHT_ALUMNI_FAILED", error });
     return [];
