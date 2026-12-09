@@ -8,6 +8,7 @@ import { after } from "next/server"
 import bcrypt from "bcryptjs";
 import { limit } from "@/lib/ratelimit";
 import { sendEmail } from "@/lib/email";
+import { reserveEmailSend } from "@/lib/email/quota";
 import { getMongoClient } from "@/lib/mongodb";
 import { isIiitlEmail, normalizeEmail, passwordProblem } from "@/lib/auth-utils";
 import { isBranch } from "@/lib/branches";
@@ -76,6 +77,11 @@ export async function handleRegistration(
 
     const emailLimit = await limit(`verify_email_${email}`, { maxRequests: 3, window: "1h" });
     if (!emailLimit.success) throw new RegistrationError("Verification emails are being sent too quickly. Please check your inbox or wait an hour.");
+
+    // Every path from here sends one email, so the site-wide cap applies.
+    if (!(await reserveEmailSend())) {
+      throw new RegistrationError("We can't send verification emails right now. Please try again in an hour, or sign up with Google.");
+    }
 
     // 4. Hash and store the pending registration before looking whether the
     // address is taken, so both cases do the same work and fail the same way
