@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test lib/*.test.ts",
+    "redis:usage": "node scripts/redis-usage.mjs",
     "db:seed": "node scripts/seed.js"
   },
   "dependencies": {
