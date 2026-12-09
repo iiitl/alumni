@@ -13,6 +13,9 @@ from dotenv import load_dotenv
 SCRAPER_DIR = Path(__file__).resolve().parent.parent
 
 
+R2_VARIABLES = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL")
+
+
 class ConfigError(Exception):
     """A setting is missing or malformed."""
 
@@ -36,6 +39,12 @@ class Settings:
     daily_limit: int
     max_attempts: int
     cooldown_hours: float
+    # Cloudflare R2 bucket for profile photos; photos are skipped when unset.
+    r2_account_id: Optional[str] = None
+    r2_access_key_id: Optional[str] = None
+    r2_secret_access_key: Optional[str] = None
+    r2_bucket: Optional[str] = None
+    r2_public_url: Optional[str] = None
 
 
 def _range(name: str, default: str, cast=float) -> tuple:
@@ -97,6 +106,16 @@ def load_settings() -> Settings:
     average = max(sum(interval) / 2, 1)
     default_limit = max(1, round(sessions_per_day * session_minutes * 60 / average))
 
+    # Photos are on when the R2 keys are set; then the bucket and its URL are needed too.
+    r2 = {name: (os.environ.get(name) or "").strip() or None for name in R2_VARIABLES}
+    if not any(r2[name] for name in R2_VARIABLES[:3]):
+        r2 = dict.fromkeys(R2_VARIABLES)
+    elif not all(r2.values()):
+        missing = ", ".join(name for name, value in r2.items() if not value)
+        raise ConfigError(f"Photos need all of the R2 settings; missing {missing}")
+    if r2["R2_PUBLIC_URL"] and not r2["R2_PUBLIC_URL"].startswith("https://"):
+        raise ConfigError("R2_PUBLIC_URL must be an https:// URL, e.g. https://media.example.com")
+
     return Settings(
         mongodb_uri=os.environ.get("MONGODB_URI") or None,
         mongodb_db=os.environ.get("MONGODB_DB") or None,
@@ -113,4 +132,9 @@ def load_settings() -> Settings:
         daily_limit=_int("DAILY_PROFILE_LIMIT", default_limit),
         max_attempts=_int("MAX_ATTEMPTS", 3),
         cooldown_hours=_float("COOLDOWN_HOURS", 24),
+        r2_account_id=r2["R2_ACCOUNT_ID"],
+        r2_access_key_id=r2["R2_ACCESS_KEY_ID"],
+        r2_secret_access_key=r2["R2_SECRET_ACCESS_KEY"],
+        r2_bucket=r2["R2_BUCKET"],
+        r2_public_url=r2["R2_PUBLIC_URL"],
     )

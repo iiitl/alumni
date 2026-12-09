@@ -16,10 +16,11 @@ export type PublicAlumnus = {
   branch: string | null;
   skills: string[];
   linkedinUrl: string | null;
+  photoUrl: string | null;
 };
 
 const PUBLIC_FIELDS =
-  "name headline role company city batch degree program branch skills linkedinUrl";
+  "name headline role company city batch degree program branch skills linkedinUrl photoUrl";
 
 // Every record comes from someone who agreed to be listed (the scraper skips
 // the others); an admin can still hide one by rejecting it.
@@ -41,6 +42,7 @@ type AlumnusFields = {
   branch?: string | null;
   skills?: string[] | null;
   linkedinUrl?: string | null;
+  photoUrl?: string | null;
 };
 
 const LINKEDIN_URL = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i;
@@ -62,6 +64,7 @@ function toPublic(doc: AlumnusFields): PublicAlumnus {
       doc.linkedinUrl && LINKEDIN_URL.test(doc.linkedinUrl)
         ? doc.linkedinUrl
         : null,
+    photoUrl: doc.photoUrl?.startsWith("https://") ? doc.photoUrl : null,
   };
 }
 

@@ -38,6 +38,18 @@ chmod 600 .env
 `MONGODB_URI` must point at the same database as the website's `MONGODB_URI`.
 If that URI has no database name in it, set `MONGODB_DB` too.
 
+### Profile photos (optional)
+
+LinkedIn's photo links expire after a few weeks, so the scraper copies each
+profile photo into a Cloudflare R2 bucket the website serves. In Cloudflare:
+create a bucket, connect a custom domain to it (the bucket's `r2.dev` address
+is rate-limited), and create an R2 API token with "Object Read & Write" on that
+bucket only. Then set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY`, `R2_BUCKET` and `R2_PUBLIC_URL` (the custom domain) in
+`.env`. Without the keys, photos are skipped and the site shows initials.
+
+Only the scraper needs these keys; the website only shows the public URLs.
+
 ## Sign in once
 
 The scraper uses a saved browser session (`state/linkedin_session.json`) instead
@@ -132,8 +144,8 @@ LinkedIn doesn't show them). Phone numbers and other columns are ignored.
 **Consent.** If a sheet has a consent column (header containing "consent"),
 only rows answering "Yes" are queued. Anyone with a row that doesn't is never
 fetched, and `import` deletes anything already stored about them (queue entry,
-captures, and alumni record unless they claimed it), under the profile's old
-and new URLs alike. A fetch that finishes after the import keeps nothing.
+captures, photo, and alumni record unless they claimed it), under the profile's
+old and new URLs alike. A fetch that finishes after the import keeps nothing.
 
 ## Schedule
 
@@ -169,12 +181,18 @@ opened once at the start of each session.
 | `rejected_captures` | The latest capture of a profile that was too incomplete to use (no name, or no experience and education), kept for debugging. It never replaces a usable snapshot |
 | `scraper_state` | Run lock, daily counters, cooldown |
 
+Photos are stored in R2 as `alumni/<linkedinSlug>/<hash>.jpg`, at up to
+400×400. A changed photo gets a new file name, so each file is cached for a
+year. When a profile no longer shows a photo (removed, or visible only to the
+alumnus's connections), the copy is deleted; a failed download keeps the old one.
+
 An `alumni` document:
 
 ```js
 {
   linkedinSlug: "aarav-mehta",           // unique (sparse index)
   linkedinUrl: "https://www.linkedin.com/in/aarav-mehta/",
+  photoUrl: "https://media.example.com/alumni/aarav-mehta/3f2a….jpg",  // null without a photo
   name, headline, about,
   location: "Bengaluru, Karnataka, India",
   city: "Bengaluru",

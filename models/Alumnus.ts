@@ -7,6 +7,8 @@ import mongoose, { Schema, Model } from "mongoose";
 export interface IAlumnus {
   linkedinSlug?: string;
   linkedinUrl?: string;
+  /** Public URL of the profile photo, copied to the site's R2 bucket. */
+  photoUrl?: string | null;
   name: string;
   headline?: string;
   about?: string;
@@ -52,6 +54,7 @@ const AlumnusSchema = new Schema<IAlumnus>(
     // Matches the scraper's index on this field.
     linkedinSlug: { type: String, unique: true, sparse: true },
     linkedinUrl: String,
+    photoUrl: String,
     name: { type: String, required: true },
     headline: String,
     about: String,

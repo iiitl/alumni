@@ -2,7 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { events, news } from "@/lib/data";
 import { getSpotlightAlumni } from "@/lib/alumni";
-import { cohortLabel, initials } from "@/lib/alumni-display";
+import { cohortLabel } from "@/lib/alumni-display";
+import { AlumnusPhoto } from "@/components/AlumnusPhoto";
 
 const indexArchiveRows = [
   {
@@ -420,12 +421,11 @@ export default async function HomePage() {
                     className="flex flex-col overflow-hidden rounded-[4px] border border-border bg-background"
                   >
                     <div className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden bg-surface">
-                      <span
-                        aria-hidden="true"
-                        className="font-serif text-[72px] font-normal leading-none tracking-[-1px] text-muted"
-                      >
-                        {initials(a.name)}
-                      </span>
+                      <AlumnusPhoto
+                        name={a.name}
+                        photoUrl={a.photoUrl}
+                        initialsClassName="font-serif text-[72px] font-normal leading-none tracking-[-1px] text-muted"
+                      />
                       {cohort && (
                         <div className="absolute top-[12px] left-[12px] rounded-[2px] border border-border bg-background-95 px-[9px] pt-[9px] pb-[7px]">
                           <span className="block text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.1px] text-foreground">

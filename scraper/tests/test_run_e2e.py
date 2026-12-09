@@ -109,6 +109,35 @@ SDUI_PROFILE = f"""<!doctype html><html style="height:100%"><body style="height:
 <div style="height:1500px"></div>
 </main></body></html>"""
 
+# A profile with a photo. The page also shows other people's photos, outside the top card.
+PHOTO = "/dms/image/v2/X/profile-displayphoto-scale_{0}_{0}/B1/0/1?e=1&v=beta&t=sig"
+SDUI_WITH_PHOTO = SDUI_PROFILE.replace("Riya Sharma", "Kabir Rao").replace(
+    f'<section><div id="{SDUI_ID}Topcard">',
+    f'<div><a href="/in/someone/"><figure><img src="/dms/image/v2/Y/profile-displayphoto-scale_400_400/C/0/2"></figure></a></div>'
+    f'<section><div id="{SDUI_ID}Topcard"><a aria-label="Profile photo" href="#"><figure>'
+    f'<img src="{PHOTO.format(100)}" srcset="{PHOTO.format(100)} 100w, {PHOTO.format(200)} 200w, '
+    f'{PHOTO.format(400)} 400w, {PHOTO.format(1600)} 1600w"></figure></a>')
+
+# A profile whose education card links to a "Show all" page in the current layout.
+SDUI_WITH_EDUCATION_DETAILS = SDUI_PROFILE.replace("Riya Sharma", "Neha Gupta").replace(
+    '<p>Surmount International School</p>',
+    '<p>Surmount International School</p><a href="/in/neha-gupta/details/education/">Show all</a>')
+# The "Show all" page: one card of entries, wrapped like the real page in an outer
+# block that also holds the "More profiles for you" panel, then the footer.
+SDUI_EDUCATION_DETAILS = f"""<!doctype html><html style="height:100%"><body style="height:100%;margin:0;overflow:hidden">
+<main id="workspace" style="height:100%;overflow:auto"><div componentkey="outer-wrapper">
+<section><div id="{SDUI_ID}EducationDetailsSection"><div>
+ <p>Education</p>
+ <div componentkey="e1"><p>Indian Institute of Information Technology Lucknow</p>
+  <p>B.Tech, Information Technology</p><p>2022 – 2026</p></div>
+ <div componentkey="e2"><p>St. Theresa's Convent School</p><p>Class 12</p><p>2020 – 2022</p><p>Grade: 96%</p></div>
+ <div componentkey="e3"><p>Surmount International School</p><p>Class 10</p><p>2020</p></div>
+</div></div></section>
+<aside><section><h3>More profiles for you</h3>
+ <div componentkey="p1"><p>Someone Else</p><p>· 3rd+</p><p>SWE @ PayPal</p></div></section></aside>
+</div><div style="height:1500px"></div></main>
+<footer><p>About</p><p>Accessibility</p><p>Careers</p></footer></body></html>"""
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -116,11 +145,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, status, body="", headers=None):
         self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        for key, value in (headers or {}).items():
+        headers = {"Content-Type": "text/html; charset=utf-8", **(headers or {})}
+        for key, value in headers.items():
             self.send_header(key, value)
         self.end_headers()
-        self.wfile.write(body.encode())
+        self.wfile.write(body if isinstance(body, bytes) else body.encode())
 
     def do_GET(self):
         routes = {
@@ -128,11 +157,17 @@ class Handler(BaseHTTPRequestHandler):
             "/in/aarav-mehta/": (200, PROFILE),
             "/in/aarav-mehta/details/experience/": (200, DETAILS),
             "/in/riya-sharma/": (200, SDUI_PROFILE),
+            "/in/neha-gupta/": (200, SDUI_WITH_EDUCATION_DETAILS),
+            "/in/kabir-rao/": (200, SDUI_WITH_PHOTO),
+            "/in/neha-gupta/details/education/": (200, SDUI_EDUCATION_DETAILS),
             "/in/cut-down/": (200, SDUI_PROFILE.split('<div style="height:1500px"></div>')[0] + "</main></body></html>"),
             "/in/ghost/": (404, "<html><body>This page doesn't exist</body></html>"),
             "/in/limited/": (999, ""),
             "/checkpoint/challenge/": (200, "<html><body>Let's do a quick security check</body></html>"),
         }
+        if self.path.startswith("/dms/image/"):
+            self.server.photo_requests.append(self.path)
+            return self._send(200, b"\xff\xd8\xff" + self.path.encode(), {"Content-Type": "image/jpeg"})
         if self.path == "/in/blocked/":
             return self._send(302, headers={"Location": "/checkpoint/challenge/"})
         status, body = routes.get(self.path, (404, "not found"))
@@ -142,6 +177,7 @@ class Handler(BaseHTTPRequestHandler):
 @pytest.fixture(scope="module")
 def server():
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    httpd.photo_requests = []
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{httpd.server_address[1]}"
@@ -171,9 +207,10 @@ def chromium_available():
         pytest.skip(f"Chromium not installed for Playwright: {exc}")
 
 
-def _run(settings, server, slugs, logs):
+def _run(settings, server, slugs, logs, photos=None):
     store = Store(mongomock.MongoClient(tz_aware=True)["test"])
     store.ensure_indexes()
+    store.photos = photos
     store.import_rows([SourceRow("a.xlsx", "S", i + 2, slug, {"batch": "2017-2021"}) for i, slug in enumerate(slugs)])
     pacer = Pacer(settings, sleep=lambda s: None, log=logs.append)
     code = run(settings, store, partial(LinkedInBrowser, settings, base_url=server), pacer, log=logs.append)
@@ -257,3 +294,32 @@ def test_cut_down_page_is_a_failure_not_a_half_empty_record(settings, server):
     assert store.alumni.count_documents({}) == 0
     assert store.snapshots.count_documents({}) == 0  # never replaces a usable snapshot
     assert store.rejected.find_one({"_id": "cut-down"})["reason"].startswith("Experience and education")
+
+
+def test_reads_a_show_all_page_in_the_current_layout(settings, server):
+    logs = []
+    code, store = _run(settings, server, ["neha-gupta"], logs)
+    assert code == EXIT_OK, logs
+    doc = store.alumni.find_one({"linkedinSlug": "neha-gupta"})
+    assert [(e["school"], e["degree"], e["endYear"]) for e in doc["education"]] == [
+        ("Indian Institute of Information Technology Lucknow", "B.Tech", 2026),
+        ("St. Theresa's Convent School", "Class 12", 2022),
+        ("Surmount International School", "Class 10", 2020),
+    ]
+    assert doc["iiitlEducationFound"] is True
+
+
+def test_copies_the_profile_photo_not_other_peoples(settings, server):
+    from test_photos import FakeS3
+
+    from alumni_scraper.photos import PhotoStore
+
+    photos = PhotoStore(FakeS3(), "alumni-media", "https://media.example.com")
+    logs = []
+    code, store = _run(settings, server, ["kabir-rao"], logs, photos)
+    assert code == EXIT_OK, logs
+    doc = store.alumni.find_one({"linkedinSlug": "kabir-rao"})
+    assert doc["photoUrl"].startswith("https://media.example.com/alumni/kabir-rao/")
+    [stored] = photos.client.objects.values()
+    # The largest size up to 400px, from the top card.
+    assert b"/X/profile-displayphoto-scale_400_400/" in stored["body"]

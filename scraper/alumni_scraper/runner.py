@@ -6,7 +6,7 @@ import datetime as dt
 import os
 import socket
 import traceback
-from typing import Callable, ContextManager, List, Optional
+from typing import Callable, ContextManager, List, Optional, Tuple
 
 from alumni_scraper.browser import FetchError, LinkedInBrowser, ProfileUnavailable, RateLimited, SessionBlocked
 from alumni_scraper.config import Settings
@@ -130,7 +130,8 @@ def _loop(settings, store: Store, browser: LinkedInBrowser, pacer: Pacer, max_pr
             log(f"[failed] {slug}: {exc}")
         else:
             unavailable_in_row = 0
-            if _store_profile(store, slug, raw, log):
+            photo = browser.fetch_photo(raw.get("photoUrl")) if store.photos is not None else None
+            if _store_profile(store, slug, raw, log, photo):
                 failures_in_row = 0
             else:
                 failures_in_row += 1
@@ -155,7 +156,7 @@ def _loop(settings, store: Store, browser: LinkedInBrowser, pacer: Pacer, max_pr
         pacer.between_profiles()
 
 
-def _store_profile(store: Store, slug: str, raw: dict, log) -> bool:
+def _store_profile(store: Store, slug: str, raw: dict, log, photo: Optional[Tuple[bytes, str]] = None) -> bool:
     resolved = raw.get("resolvedSlug") or slug
     # `import` may have forgotten this person (consent withdrawn) while the page
     # was loading. Checked before writing, and again after, in case it happened
@@ -176,6 +177,8 @@ def _store_profile(store: Store, slug: str, raw: dict, log) -> bool:
         store.mark_failed(slug, f"Parse error: {exc}")
         log(f"[failed] {slug}: parse error (snapshot saved)\n{traceback.format_exc()}")
         return False
+    if store.photos is not None and not store.is_claimed(resolved):
+        _attach_photo(store, resolved, raw, photo, profile, log)
     outcome = store.upsert_alumni(resolved, profile, fetched_at)
     store.mark_done(slug, resolved)
     if not store.is_queued(slug):
@@ -185,3 +188,19 @@ def _store_profile(store: Store, slug: str, raw: dict, log) -> bool:
     log(f"[{outcome}] {profile['name']} - {profile.get('role') or '?'} at {profile.get('company') or '?'}"
         f" (batch {profile.get('batch') or '?'}, {profile.get('branch') or '?'})")
     return True
+
+
+def _attach_photo(store: Store, slug: str, raw: dict, photo: Optional[Tuple[bytes, str]], profile: dict,
+                  log) -> None:
+    """Copies the profile photo to R2. No photo on the page removes ours; a failed download keeps it."""
+    if not raw.get("photoUrl"):
+        store.photos.delete([slug])
+        profile["photoUrl"] = None
+        return
+    if photo is None:
+        log(f"[photo] {slug}: download failed; keeping any earlier photo")
+        return
+    try:
+        profile["photoUrl"] = store.photos.save(slug, *photo)
+    except Exception as exc:  # R2 being down must not lose the profile
+        log(f"[photo] {slug}: not saved: {exc}")

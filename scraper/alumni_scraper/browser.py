@@ -16,7 +16,7 @@ import random
 import re
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 from urllib.parse import unquote, urlparse
 
 from playwright.sync_api import Error as PlaywrightError
@@ -212,6 +212,23 @@ class LinkedInBrowser:
         raw["requestedSlug"] = slug
         raw["resolvedSlug"] = resolved
         return raw
+
+
+    def fetch_photo(self, url: Optional[str]) -> Optional[Tuple[bytes, str]]:
+        """Downloads the photo a profile showed: from LinkedIn's image CDN, not a page view.
+
+        None when there's no photo or the download fails.
+        """
+        if not url:
+            return None
+        try:
+            response = self.page.request.get(url, timeout=20_000)
+        except PlaywrightError:
+            return None
+        content_type = response.headers.get("content-type", "")
+        if not response.ok or not content_type.startswith("image/"):
+            return None
+        return response.body(), content_type
 
 
 def interactive_login(settings: Settings, base_url: str = LINKEDIN, wait_minutes: int = 10) -> None:

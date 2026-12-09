@@ -16,8 +16,11 @@ def _store(settings: Settings):
 
     if not settings.mongodb_uri:
         raise ConfigError("MONGODB_URI is not set (put it in scraper/.env)")
+    from alumni_scraper.photos import PhotoStore
+
     store = Store.connect(settings.mongodb_uri, settings.mongodb_db)
     store.ensure_indexes()
+    store.photos = PhotoStore.from_settings(settings)
     return store
 
 
@@ -136,7 +139,9 @@ def cmd_status(args, settings: Settings) -> int:
     for degree, states in sorted(store.counts_by_degree().items()):
         print(f"  {degree}: " + ", ".join(f"{state} {n}" for state, n in sorted(states.items())))
     print(f"Profiles fetched today ({today}): {store.daily_count(today)} of {settings.daily_limit}")
-    print(f"Alumni records: {store.alumni.count_documents({})}")
+    with_photo = store.alumni.count_documents({"photoUrl": {"$type": "string"}})
+    print(f"Alumni records: {store.alumni.count_documents({})} ({with_photo} with a photo"
+          f"{'' if store.photos else '; photos off, R2 not configured'})")
     cooldown = store.active_cooldown()
     if cooldown:
         print(f"Cooling down until {cooldown['until']:%Y-%m-%d %H:%M} UTC: {cooldown.get('reason')}")

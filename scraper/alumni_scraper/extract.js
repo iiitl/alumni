@@ -123,10 +123,38 @@
 
   const mainText = (main.innerText || "").slice(0, 40000);
 
+  // The person's own photo, from the top card: every other photo on the page is
+  // someone else's. Without a photo LinkedIn shows a placeholder, which this skips.
+  // Picks the largest size offered up to 400px, plenty for the site's cards.
+  function profilePhoto(root) {
+    const img = root
+      ? root.querySelector('a[aria-label="Profile photo"] img, img[src*="profile-displayphoto"], img[srcset*="profile-displayphoto"]')
+      : null;
+    if (!img) return null;
+    const sizes = [];
+    const add = (url, width) => {
+      if (!url || !/profile-displayphoto/.test(url)) return;
+      const named = Number((url.match(/_(\d+)_\d+\//) || [])[1]) || 0;
+      sizes.push({ url: new URL(url, location.href).href, size: width || named });
+    };
+    add(img.getAttribute("src"), 0);
+    (img.getAttribute("srcset") || "").split(",").forEach((part) => {
+      const [url, width] = part.trim().split(/\s+/);
+      add(url, parseInt(width, 10) || 0);
+    });
+    if (!sizes.length) return null;
+    sizes.sort((a, b) => b.size - a.size);
+    return (sizes.find((s) => s.size <= 400) || sizes[sizes.length - 1]).url;
+  }
+
   if (mode === "details") {
     let entries;
     if (sdui) {
-      entries = sduiEntries(main);
+      // The list is one card (…EducationDetailsSection, …ExperienceDetailsSection).
+      // Searching all of <main> would pick up the "More profiles for you" panel
+      // and the footer. No card, no entries: the profile page's list is kept.
+      const card = document.querySelector(`[id^="${SDUI_PREFIX}"][id$="DetailsSection"]`);
+      entries = sduiEntries(card);
     } else {
       const section = Array.from(main.querySelectorAll("section")).find((s) => s.querySelector("li"));
       entries = legacyEntries(section || main);
@@ -193,6 +221,7 @@
       location: sdui ? null : pick(".text-body-small.inline.t-black--light.break-words"),
       lines: top ? innerLines(top).slice(0, 40) : [],
     },
+    photoUrl: profilePhoto(top),
     about,
     sections,
     mainText,

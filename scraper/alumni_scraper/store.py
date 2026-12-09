@@ -14,6 +14,7 @@ Collections:
 from __future__ import annotations
 
 import datetime as dt
+import sys
 from typing import Any, Dict, Iterable, Iterator, List, Optional
 
 from pymongo import ASCENDING, MongoClient, ReturnDocument, UpdateOne
@@ -51,6 +52,8 @@ class Store:
         self.rejected = db["rejected_captures"]
         self.state = db["scraper_state"]
         self.alumni = db["alumni"]
+        # A PhotoStore when R2 is configured (see photos.py).
+        self.photos = None
 
     @classmethod
     def connect(cls, uri: str, db_name: Optional[str] = None) -> "Store":
@@ -121,11 +124,22 @@ class Store:
         ids = sorted(self._identities(slugs))
         if not ids:
             return 0
+        claimed = set(self.alumni.distinct(
+            "linkedinSlug", {"linkedinSlug": {"$in": ids}, "verificationStatus": "claimed"}))
+        unclaimed = [slug for slug in ids if slug not in claimed]
+        if self.photos is not None:
+            self.photos.delete(unclaimed)
+        elif self.alumni.count_documents({"linkedinSlug": {"$in": unclaimed}, "photoUrl": {"$type": "string"}}):
+            print("Warning: photos of forgotten profiles are still in R2. Set the R2_* settings and run "
+                  "`import` again to delete them.", file=sys.stderr)
         removed = self.queue.delete_many({"$or": [{"_id": {"$in": ids}}, {"resolvedSlug": {"$in": ids}}]})
         for collection in (self.snapshots, self.rejected):
             collection.delete_many({"$or": [{"_id": {"$in": ids}}, {"requestedSlug": {"$in": ids}}]})
         self.alumni.delete_many({"linkedinSlug": {"$in": ids}, "verificationStatus": {"$ne": "claimed"}})
         return removed.deleted_count
+
+    def is_claimed(self, slug: str) -> bool:
+        return self.alumni.count_documents({"linkedinSlug": slug, "verificationStatus": "claimed"}, limit=1) > 0
 
     def is_queued(self, slug: str) -> bool:
         """False once `import` has forgotten the profile (consent withdrawn)."""

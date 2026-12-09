@@ -3,7 +3,8 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicAlumnus } from "@/lib/alumni";
-import { cohortLabel, currentPosition, initials } from "@/lib/alumni-display";
+import { cohortLabel, currentPosition } from "@/lib/alumni-display";
+import { AlumnusPhoto } from "@/components/AlumnusPhoto";
 
 const DEGREE_ORDER = ["B.Tech", "M.Tech", "MBA", "M.Sc.", "PhD"];
 
@@ -708,11 +709,12 @@ export default function DirectoryClient({
                     >
                       <div className="flex flex-col gap-[16px] pb-[16px]">
                         <div className="flex items-start gap-[16px]">
-                          <div
-                            aria-hidden="true"
-                            className="flex size-[80px] shrink-0 items-center justify-center rounded-[2px] border border-border bg-surface font-serif text-[28px] font-medium text-muted"
-                          >
-                            {initials(a.name)}
+                          <div className="relative flex size-[80px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] border border-border bg-surface">
+                            <AlumnusPhoto
+                              name={a.name}
+                              photoUrl={a.photoUrl}
+                              initialsClassName="font-serif text-[28px] font-medium text-muted"
+                            />
                           </div>
 
                           <div className="min-w-0 flex-1">
