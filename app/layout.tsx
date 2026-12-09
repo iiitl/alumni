@@ -3,6 +3,9 @@ import { DM_Sans, Newsreader } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { connection } from "next/server";
+import { auth } from "@/auth";
+import type { NavUser } from "@/components/Navbar";
 
 const dmSans = DM_Sans({
   variable: "--font-dm-sans",
@@ -34,7 +37,22 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+/** Who is signed in, for the navbar. A broken session shows as signed out. */
+async function getNavUser(): Promise<NavUser | null> {
+  // Outside the try: during the build this ends prerendering (pages render per
+  // request), and catching it would bake a signed-out navbar into every page.
+  await connection();
+  try {
+    const session = await auth();
+    if (!session?.user) return null;
+    return { name: session.user.name ?? null, email: session.user.email ?? null };
+  } catch (error) {
+    console.error({ severity: "ERROR", event: "SESSION_READ_FAILED", error });
+    return null;
+  }
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -45,7 +63,7 @@ export default function RootLayout({
       className={`${dmSans.variable} ${newsreader.variable} antialiased`}
     >
       <body className="min-h-dvh flex flex-col bg-background text-foreground">
-        <Navbar />
+        <Navbar user={await getNavUser()} />
         <main className="flex-1">{children}</main>
         <Footer />
       </body>

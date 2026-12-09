@@ -2,37 +2,8 @@
 
 import bcrypt from "bcryptjs";
 import { getMongoClient } from "@/lib/mongodb";
-import { redisClient } from "@/lib/ratelimit";
+import { claimPendingGoogleSignup } from "@/lib/pending-google-signup";
 import { redirect } from "next/navigation";
-import { isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
-
-type PendingGoogleSignup = {
-  email: string;
-  googleAccountId: string;
-  name?: string;
-  image?: string;
-};
-
-function parsePendingGoogleSignup(raw: unknown): PendingGoogleSignup | null {
-  let data: unknown;
-  try {
-    data = typeof raw === "string" ? JSON.parse(raw) : raw;
-  } catch {
-    return null;
-  }
-  if (!data || typeof data !== "object") return null;
-  const { email, googleAccountId, name, image } = data as Record<string, unknown>;
-  const normalized = normalizeEmail(email);
-  if (!isIiitlEmail(normalized) || typeof googleAccountId !== "string" || !googleAccountId) {
-    return null;
-  }
-  return {
-    email: normalized,
-    googleAccountId,
-    name: typeof name === "string" ? name : undefined,
-    image: typeof image === "string" ? image : undefined,
-  };
-}
 
 export async function completeGoogleSignup(token: string, formData: FormData) {
   const trimmedToken = typeof token === "string" ? token.trim() : "";
@@ -46,20 +17,11 @@ export async function completeGoogleSignup(token: string, formData: FormData) {
     redirect(`/setup-password?${new URLSearchParams({ token: trimmedToken, error: "PasswordTooShort" })}`);
   }
 
-  if (!redisClient) {
-    redirect("/login?error=SignupUnavailable");
-  }
-
-  // 1. Claim the pending Google data. GETDEL makes the token single-use, so a
-  // double-submit can't create two accounts.
-  const rawData = await redisClient.getdel(`pending_google_${trimmedToken}`);
-  if (!rawData) {
-    redirect("/login?error=TokenExpired");
-  }
-
-  const pending = parsePendingGoogleSignup(rawData);
+  // 1. Claim the pending Google data. Claiming deletes it, so a double-submit
+  // can't create two accounts.
+  const pending = await claimPendingGoogleSignup(trimmedToken);
   if (!pending) {
-    redirect("/login?error=InvalidToken");
+    redirect("/login?error=TokenExpired");
   }
 
   const db = (await getMongoClient()).db();

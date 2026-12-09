@@ -1,6 +1,6 @@
 "use server"
 
-import { signIn } from "@/auth"
+import { signIn, signOut } from "@/auth"
 import { AuthError } from "next-auth"
 import { redirect } from "next/navigation"
 import { limit } from "@/lib/ratelimit"
@@ -71,4 +71,8 @@ export async function signInWithGoogle() {
       }
       throw error
   }
+}
+
+export async function signOutUser() {
+  await signOut({ redirectTo: "/" })
 }

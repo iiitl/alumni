@@ -4,10 +4,10 @@ import Credentials from "next-auth/providers/credentials"
 import { sendEmail } from "@/lib/email"
 import { getMongoClient } from "@/lib/mongodb"
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
-import { limit, redisClient } from "@/lib/ratelimit";
+import { limit } from "@/lib/ratelimit";
 import { IIITL_EMAIL_DOMAIN, getClientIp, isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
 import bcrypt from "bcryptjs"
-import { randomUUID } from "crypto"
+import { savePendingGoogleSignup } from "@/lib/pending-google-signup"
 
 /**
  * Logs a rejected sign-in so abuse can be monitored without telling the user why.
@@ -161,34 +161,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const existingUser = await db.collection("users").findOne({ email });
 
         if (!existingUser) {
-          if (!redisClient) {
-            console.error("Google signup blocked: redisClient unavailable for pending signup token storage")
-            return "/login?error=SignupUnavailable"
-          }
-
-          const signupToken = randomUUID();
+          // New member: keep the Google profile until they set a password.
           try {
-            const setResult = await redisClient.set(
-              `pending_google_${signupToken}`,
-              JSON.stringify({
-                name: profile?.name,
-                email,
-                image: profile?.picture,
-                googleAccountId: account.providerAccountId,
-              }),
-              { ex: 3600 }
-            )
-
-            if (!setResult) {
-              console.error("Google signup blocked: failed to persist pending signup token")
-              return "/login?error=SignupUnavailable"
-            }
+            const signupToken = await savePendingGoogleSignup({
+              email,
+              googleAccountId: account.providerAccountId,
+              name: typeof profile?.name === "string" ? profile.name : undefined,
+              image: typeof profile?.picture === "string" ? profile.picture : undefined,
+            });
+            return `/setup-password?token=${signupToken}`;
           } catch (error) {
-            console.error("Google signup blocked: redis set failed", error)
-            return "/login?error=SignupUnavailable"
+            console.error({ severity: "ERROR", event: "GOOGLE_SIGNUP_PENDING_FAILED", email, error });
+            return "/login?error=SignupUnavailable";
           }
-
-          return `/setup-password?token=${signupToken}`;
         }
 
         const linkedGoogleAccount = await db.collection("accounts").findOne({

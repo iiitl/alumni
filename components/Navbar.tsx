@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { signOutUser } from "@/app/login/actions";
 
 const navLinks: { href: string; label: string }[] = [
   { href: "/directory", label: "Directory" },
@@ -13,7 +14,20 @@ const navLinks: { href: string; label: string }[] = [
   { href: "/about", label: "About" },
 ];
 
-export function Navbar() {
+/** "Aarav Mehta" → "AM"; falls back to the email's first letter. */
+function initialsOf(name?: string | null, email?: string | null): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length > 0) {
+    const picked = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
+    return picked.map((part) => part[0]).join("").toUpperCase();
+  }
+  return (email ?? "?")[0].toUpperCase();
+}
+
+/** The signed-in member, as the root layout reads it from the session. */
+export type NavUser = { name: string | null; email: string | null };
+
+export function Navbar({ user }: { user: NavUser | null }) {
   const pathname = usePathname();
 
   return (
@@ -58,36 +72,43 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-[16px]">
-          <Link
-            href="/login"
-            className="hidden text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-muted transition-colors hover:text-foreground sm:inline-flex"
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/register"
-            className="inline-flex items-center rounded-[4px] bg-foreground px-[16px] pt-[7.5px] pb-[7.69px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-white drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] transition-opacity hover:opacity-90"
-          >
-            Join Network
-          </Link>
-          <div className="hidden border-l border-border pl-[9px] sm:flex">
+        {user ? (
+          <div className="flex items-center gap-[16px]">
+            <form action={signOutUser}>
+              <button
+                type="submit"
+                className="inline-flex cursor-pointer text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-muted transition-colors hover:text-foreground"
+              >
+                Sign out
+              </button>
+            </form>
+            <div className="hidden border-l border-border pl-[9px] sm:flex">
+              <span
+                role="img"
+                title={user.name ?? user.email ?? undefined}
+                aria-label={`Signed in as ${user.name ?? user.email ?? "member"}`}
+                className="flex size-[32px] items-center justify-center rounded-[12px] border border-border bg-surface text-[12px] font-semibold tracking-[0.55px] text-foreground"
+              >
+                {initialsOf(user.name, user.email)}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-[16px]">
             <Link
               href="/login"
-              aria-label="Member account"
-              className="relative block size-[32px] overflow-hidden rounded-[12px] border border-border"
+              className="hidden text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-muted transition-colors hover:text-foreground sm:inline-flex"
             >
-              <Image
-                src="/figma/pooja-nambiar.png"
-                alt=""
-                width={32}
-                height={32}
-                priority
-                className="size-full object-cover"
-              />
+              Sign in
+            </Link>
+            <Link
+              href="/register"
+              className="inline-flex items-center rounded-[4px] bg-foreground px-[16px] pt-[7.5px] pb-[7.69px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-white drop-shadow-[0px_1px_1px_rgba(0,0,0,0.05)] transition-opacity hover:opacity-90"
+            >
+              Join Network
             </Link>
           </div>
-        </div>
+        )}
       </div>
     </header>
   );
