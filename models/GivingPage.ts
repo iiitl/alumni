@@ -6,14 +6,6 @@ import mongoose, { Schema, Model, Types } from "mongoose";
  */
 export interface IGivingPage {
   _id: string;
-  account?: {
-    holderName?: string;
-    bankName?: string;
-    accountNumber?: string;
-    ifsc?: string;
-    branch?: string;
-    upiId?: string;
-  };
   sections: { title: string; body: string }[];
   updatedBy?: Types.ObjectId;
   createdAt?: Date;
@@ -23,14 +15,6 @@ export interface IGivingPage {
 const GivingPageSchema = new Schema<IGivingPage>(
   {
     _id: { type: String, required: true },
-    account: {
-      holderName: String,
-      bankName: String,
-      accountNumber: String,
-      ifsc: String,
-      branch: String,
-      upiId: String,
-    },
     sections: {
       type: [
         {

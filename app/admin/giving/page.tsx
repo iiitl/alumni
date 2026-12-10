@@ -21,8 +21,8 @@ export default async function AdminGivingPage() {
         </span>
         <h1 className="mt-1 font-serif text-3xl font-normal">Give Back Page</h1>
         <p className="mt-1 text-sm text-muted">
-          What you save here is shown on the public Give Back page straight away. Empty fields
-          and sections are not shown.
+          Sections you save here are shown on the public Give Back page straight away, below the
+          alumni fund&apos;s bank details. Empty sections are not shown.
         </p>
       </div>
 
