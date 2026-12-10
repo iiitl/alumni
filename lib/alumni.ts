@@ -28,7 +28,8 @@ const PUBLIC_FIELDS =
   "name headline role company city batch degree program branch skills linkedinUrl photoUrl";
 
 /**
- * Roadmap Decision 2: Only admin-approved or alumnus-claimed profiles are shown publicly.
+ * Only approved or alumnus-claimed profiles are shown publicly. The scraper approves a
+ * profile itself when it has an IIITL education entry; an admin approves the rest.
  */
 const LISTED = {
   verificationStatus: { $in: ["approved", "claimed"] },

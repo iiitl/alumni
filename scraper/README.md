@@ -17,11 +17,15 @@ spreadsheets ──import──▶ scrape_queue ──run──▶ linkedin_snap
 - The scraper is built to stop rather than push through: it halts on the first
   login wall, security check or HTTP 429/999, and stops after a few failures in
   a row. It does not solve CAPTCHAs, rotate proxies or disguise the browser.
-- Scraped profiles are saved with `verificationStatus: "pending"`, and **the
-  website lists them publicly right away**: everyone in the queue agreed to be
-  listed in the alumni form. The website hides only profiles an admin set to
-  `"rejected"`. To require approval before anything is shown, change the
-  `LISTED` filter in `lib/alumni.ts`.
+- **A scraped profile with an IIITL education entry goes public right away.**
+  The scraper saves it as `verificationStatus: "approved"`, and the website
+  lists approved and claimed profiles; everyone in the queue agreed to be
+  listed in the alumni form. A profile without that entry may be the wrong
+  person, so it is saved as `"pending"` and stays hidden until an admin
+  approves it on the website's review page.
+- The scraper approves a profile only once. If an admin then rejects it or
+  sends it back to pending, later fetches keep refreshing its data but leave
+  that decision alone.
 
 ## Set up the VM (Ubuntu)
 
@@ -180,6 +184,7 @@ opened once at the start of each session.
 | `linkedin_snapshots` | The raw data captured from each profile, used by `parse` |
 | `rejected_captures` | The latest capture of a profile that was too incomplete to use (no name, or no experience and education), kept for debugging. It never replaces a usable snapshot |
 | `scraper_state` | Run lock, daily counters, cooldown |
+| `users` | The website's accounts. Touched only for a claimed profile: read for the member's last edits and privacy, written when LinkedIn's newer value replaces theirs (below) |
 
 Photos are stored in R2 as `alumni/<linkedinSlug>/<hash>.jpg`, at up to
 400×400. A changed photo gets a new file name, so each file is cached for a
@@ -207,16 +212,39 @@ An `alumni` document:
   education: [{ school, degree, fieldOfStudy, startYear, endYear, grade, isIiitl }],
   skills: ["Go", "Distributed Systems"],
   iiitlEducationFound: true,             // false: check the spreadsheet had the right person
-  verificationStatus: "pending",         // set on insert only: pending | approved | claimed
+  verificationStatus: "approved",        // pending | approved | claimed | rejected (see below)
+  autoApprovedAt,                        // set when the scraper approved it; absent if it never did
   source: "linkedin",
+  linkedin: { headline, company, city },           // LinkedIn's latest value of the fields a member can also edit
+  linkedinChangedAt: { headline, company, city },  // when the scraper first saw each of those values
   linkedinFetchedAt, createdAt, updatedAt
 }
 ```
 
-Re-fetching a profile updates these fields, except on profiles with
-`verificationStatus: "claimed"`, which belong to the alumnus and are never
-overwritten. An admin's manual edits to a pending or approved profile are
-overwritten by the next fetch. The website's model (`models/Alumnus.ts`) declares
+The scraper sets `verificationStatus` to `"approved"` when the profile has an
+IIITL education entry and is either new or still pending without ever having
+been approved by the scraper; otherwise a new profile starts as `"pending"`.
+It never changes the status after that.
+
+Re-fetching a profile updates these fields whatever its status, so an approved
+profile always shows what LinkedIn had at the last fetch. An admin's manual
+edits to a pending or approved profile are overwritten by the next fetch.
+
+A profile with `verificationStatus: "claimed"` belongs to the alumnus, and a
+fetch leaves it alone except for the three fields they can also edit on the
+website: headline, company and city. For each of those the newer one wins:
+
+- The website records when the member last changed the field
+  (`users.profileEditedAt`). The scraper records when LinkedIn's value last
+  changed (`linkedinChangedAt`). A fetch that finds the same value as before is
+  not a change, so it never undoes a member's edit.
+- When LinkedIn's value changed after the member's edit, or the member never
+  edited the field, LinkedIn's value replaces theirs, on the listing and on
+  their account. When LinkedIn has no value, theirs stays.
+- The role is not editable on the website, so it follows LinkedIn whenever the
+  company shown is LinkedIn's.
+- A company or city the member hides in their privacy settings is never written
+  to the listing. The website's model (`models/Alumnus.ts`) declares
 `linkedinSlug` as `{ unique: true, sparse: true }`, matching the scraper's index.
 
 ## Tests

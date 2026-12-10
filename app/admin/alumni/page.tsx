@@ -49,8 +49,9 @@ export default async function AdminAlumniPage() {
           Alumni Review Queue
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Approve scraped or submitted alumni records before they appear in the public directory.
-          Records where LinkedIn education did not match IIIT Lucknow are flagged automatically.
+          Scraped records with an IIIT Lucknow education entry are approved automatically. Records
+          where LinkedIn education did not match IIIT Lucknow are flagged and wait here for review
+          before they appear in the public directory.
         </p>
       </div>
 

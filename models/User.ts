@@ -43,6 +43,8 @@ export interface IUser {
   skills?: string[];
   additionalEmails?: IAdditionalEmail[];
   privacy?: IPrivacySettings;
+  /** When the member last changed each field LinkedIn also provides (see lib/profile-edits.ts). */
+  profileEditedAt?: { headline?: Date; company?: Date; city?: Date };
   verificationStatus: UserVerificationStatus;
   verificationMethod: VerificationMethod;
   alumnusId?: Types.ObjectId | null;
@@ -117,6 +119,11 @@ const UserSchema = new Schema<IUser>(
     privacy: {
       type: PrivacySettingsSchema,
       default: () => ({}),
+    },
+    profileEditedAt: {
+      headline: Date,
+      company: Date,
+      city: Date,
     },
     verificationStatus: {
       type: String,

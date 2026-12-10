@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/db";
 import { getCurrentUser, isOwnerEmail } from "@/lib/rbac";
+import { changedMemberFields } from "@/lib/profile-edits";
 import { deleteUserAndCleanup } from "@/lib/user-cleanup";
 import { withRateLimit } from "@/lib/with-ratelimit";
 import { logAudit } from "@/utils/auditLogger";
@@ -47,17 +48,20 @@ export const PATCH = withRateLimit(
     if (typeof body.name === "string" && body.name.trim()) {
       doc.name = body.name.trim().slice(0, 100);
     }
-    if (typeof body.headline === "string") {
-      doc.headline = body.headline.trim().slice(0, 200);
+    // Headline, company and city also come from LinkedIn, and the newer source
+    // wins. Stamp only the ones this save really changes.
+    const edited = changedMemberFields(doc, body);
+    const editedAt = new Date();
+    for (const [field, value] of Object.entries(edited)) {
+      doc.set(field, value);
+      doc.set(`profileEditedAt.${field}`, editedAt);
     }
+    const wasShown = {
+      company: doc.privacy?.showCompany ?? true,
+      city: doc.privacy?.showCity ?? true,
+    };
     if (typeof body.bio === "string") {
       doc.bio = body.bio.trim().slice(0, 2000);
-    }
-    if (typeof body.company === "string") {
-      doc.company = body.company.trim().slice(0, 120);
-    }
-    if (typeof body.city === "string") {
-      doc.city = body.city.trim().slice(0, 120);
     }
     if (typeof body.department === "string") {
       doc.department = body.department.trim().slice(0, 120);
@@ -113,16 +117,23 @@ export const PATCH = withRateLimit(
 
     await doc.save();
 
-    // Sync public profile edits to claimed Alumnus record when linked.
+    // Sync public profile edits to claimed Alumnus record when linked. Headline,
+    // company and city are written only when the member changed them or their
+    // visibility, so a save never puts an older value back over LinkedIn's.
     if (doc.alumnusId) {
+      const listing: Record<string, unknown> = {};
+      if ("headline" in edited) listing.headline = doc.headline || null;
+      for (const field of ["company", "city"] as const) {
+        const shown = (field === "company" ? doc.privacy?.showCompany : doc.privacy?.showCity) ?? true;
+        if (!shown) listing[field] = null;
+        else if (field in edited || !wasShown[field]) listing[field] = doc[field] || null;
+      }
       await Alumnus.updateOne(
         { _id: doc.alumnusId },
         {
           $set: {
             ...(doc.name ? { name: doc.name } : {}),
-            headline: doc.headline ?? null,
-            company: doc.privacy?.showCompany ? doc.company ?? null : null,
-            city: doc.privacy?.showCity ? doc.city ?? null : null,
+            ...listing,
             linkedinUrl: doc.privacy?.showLinkedIn ? doc.linkedinUrl ?? null : null,
             skills: doc.skills ?? [],
           },

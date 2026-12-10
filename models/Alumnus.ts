@@ -43,8 +43,14 @@ export interface IAlumnus {
   skills?: string[];
   iiitlEducationFound?: boolean;
   verificationStatus: "pending" | "approved" | "claimed" | "rejected";
+  /** Set when the scraper approved the profile itself (it had an IIITL education entry). */
+  autoApprovedAt?: Date;
   source?: string;
   linkedinFetchedAt?: Date;
+  /** LinkedIn's latest value of the fields a member can also edit, kept by the scraper. */
+  linkedin?: { headline?: string | null; company?: string | null; city?: string | null };
+  /** When the scraper first saw each of those values. */
+  linkedinChangedAt?: { headline?: Date; company?: Date; city?: Date };
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -100,8 +106,11 @@ const AlumnusSchema = new Schema<IAlumnus>(
       default: "pending",
       index: true,
     },
+    autoApprovedAt: Date,
     source: String,
     linkedinFetchedAt: Date,
+    linkedin: { headline: String, company: String, city: String },
+    linkedinChangedAt: { headline: Date, company: Date, city: Date },
   },
   { collection: "alumni", timestamps: true }
 );
