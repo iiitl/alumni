@@ -1,12 +1,6 @@
 import { Ratelimit } from '@upstash/ratelimit';
-import { Redis } from '@upstash/redis';
-
-export const redisClient = (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
-  ? new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL,
-      token: process.env.UPSTASH_REDIS_REST_TOKEN,
-    })
-  : null;
+import type { Redis } from '@upstash/redis';
+import { noteRedisFailure, noteRedisSuccess, redis as redisClient, redisIsUsable } from '@/lib/redis';
 
 type Unit = 'ms' | 's' | 'm' | 'h' | 'd';
 type Duration = `${number} ${Unit}` | `${number}${Unit}`;
@@ -119,27 +113,6 @@ const ratelimitCache = new Map<string, Ratelimit>();
 /** Past this, a slow Redis call is given up on and the request is counted locally. */
 const REDIS_TIMEOUT_MS = 1000;
 
-/**
- * After Redis fails or times out this many times in a row, it is left alone
- * for a while and requests are counted locally. Otherwise every request
- * during an outage would wait out the timeout before being served. One slow
- * answer alone doesn't do it: switching to local counts forgets what Redis
- * has counted, so that is kept for real outages.
- */
-const REDIS_FAILURES_BEFORE_PAUSE = 3;
-const REDIS_PAUSE_MS = 30_000;
-
-let redisFailures = 0;
-let redisDownUntil = 0;
-
-function noteRedisFailure() {
-  redisFailures += 1;
-  if (redisFailures >= REDIS_FAILURES_BEFORE_PAUSE) {
-    redisFailures = 0;
-    redisDownUntil = Date.now() + REDIS_PAUSE_MS;
-  }
-}
-
 function sharedLimiter(redis: Redis, config: RateLimitConfig): Ratelimit {
   // Retrieve existing rate limiter from cache, or create and cache a new one for this config
   const cacheKey = `${config.maxRequests}-${config.window}`;
@@ -199,7 +172,7 @@ export async function limit(key: string, config: RateLimitConfig): Promise<RateL
     return limitLocally(key, config);
   }
 
-  if (Date.now() < redisDownUntil) return limitLocally(key, config);
+  if (!redisIsUsable()) return limitLocally(key, config);
 
   let result;
   try {
@@ -217,7 +190,7 @@ export async function limit(key: string, config: RateLimitConfig): Promise<RateL
     return limitLocally(key, config);
   }
 
-  redisFailures = 0;
+  noteRedisSuccess();
 
   // A key that keeps hitting its limit is worth a log line. Skipped when the
   // library's own cache blocked the request, so a flood of blocked requests

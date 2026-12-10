@@ -8,6 +8,8 @@ import { after } from "next/server";
 import bcrypt from "bcryptjs";
 import { limit } from "@/lib/ratelimit";
 import { sendEmail } from "@/lib/email";
+import { reserveEmailSend } from "@/lib/email/quota";
+import { siteUrl } from "@/lib/site-url";
 import { getMongoClient } from "@/lib/mongodb";
 import { isIiitlEmail, normalizeEmail, passwordProblem } from "@/lib/auth-utils";
 import { isBranch } from "@/lib/branches";
@@ -44,7 +46,7 @@ export async function handleRegistration(
   formData: FormData
 ): Promise<RegistrationState> {
   try {
-    const authUrl = process.env.AUTH_URL;
+    const authUrl = siteUrl();
     if (!authUrl) throw new Error("Server configuration error: AUTH_URL is missing.");
 
     const email = normalizeEmail(formData.get("email"));
@@ -182,6 +184,14 @@ export async function handleRegistration(
       }
     }
 
+    // Every path from here sends one email, so the site-wide cap applies.
+    if (!(await reserveEmailSend())) {
+      throw new RegistrationError("We can't send verification emails right now. Please try again in an hour, or sign up with Google.");
+    }
+
+    // Hash and store the pending registration before looking whether the
+    // address is taken, so both cases do the same work and fail the same way
+    // (when Redis is down, say). The answer must not depend on who is a member.
     const hashedPassword = await bcrypt.hash(password, 10);
     const pendingPayload: PendingRegistration = {
       email,

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { cached } from "@/lib/cache";
 import { connectDB } from "@/lib/db";
 import Alumnus from "@/models/Alumnus";
 import User from "@/models/User";
@@ -115,35 +116,55 @@ function toPublic(
   };
 }
 
-/** Everyone listed in the directory, newest batch first. Read on every request. */
+/**
+ * The directory is public and read on every visit to the home page and the
+ * directory, so it is cached: without that, anyone could make the database
+ * scan the whole collection thousands of times a minute. The price is that a
+ * change (a new record, or one an admin rejected) shows up to
+ * `sharedSeconds + localSeconds` later, about 3 minutes.
+ */
+const DIRECTORY_CACHE = { localSeconds: 30, sharedSeconds: 150 };
+
+/** The listed records as stored, newest batch first. Cached; see above. */
+function listedRecords(): Promise<AlumnusFields[]> {
+  return cached("directory:v1", DIRECTORY_CACHE, async () => {
+    await connectDB();
+    const docs = await Alumnus.find(LISTED)
+      .select(PUBLIC_FIELDS)
+      .sort({ batch: -1, name: 1 })
+      .lean<AlumnusFields[]>();
+    // Plain data only: the cache stores JSON.
+    return docs.map((doc) => ({ ...doc, _id: String(doc._id) }));
+  });
+}
+
+/**
+ * The member accounts linked to these records, by record id, for a signed-in
+ * viewer. Never cached: a change to someone's privacy settings applies at
+ * once, and their email address isn't copied into Redis.
+ */
+async function linkedUsers(docs: AlumnusFields[]): Promise<Map<string, LinkedUserFields>> {
+  if (docs.length === 0) return new Map();
+  await connectDB();
+  const users = await User.find({ alumnusId: { $in: docs.map((doc) => doc._id) } })
+    .select("alumnusId email rollNumber privacy")
+    .lean<LinkedUserFields[]>();
+  return new Map(
+    users.filter((user) => user.alumnusId).map((user) => [String(user.alumnusId), user])
+  );
+}
+
+/** Everyone listed in the directory, newest batch first. */
 export async function getDirectoryAlumni(options?: {
   isAuthenticated?: boolean;
 }): Promise<PublicAlumnus[]> {
   await connection();
-  await connectDB();
   const isAuthenticated = Boolean(options?.isAuthenticated);
-
-  const docs = await Alumnus.find(LISTED)
-    .select(PUBLIC_FIELDS)
-    .sort({ batch: -1, name: 1 })
-    .lean<AlumnusFields[]>();
-
-  let userByAlumnusId = new Map<string, LinkedUserFields>();
-  if (isAuthenticated && docs.length > 0) {
-    const ids = docs.map((d) => d._id);
-    const linkedUsers = await User.find({ alumnusId: { $in: ids } })
-      .select("alumnusId email rollNumber privacy")
-      .lean<LinkedUserFields[]>();
-    userByAlumnusId = new Map(
-      linkedUsers
-        .filter((u) => u.alumnusId)
-        .map((u) => [String(u.alumnusId), u])
-    );
-  }
-
-  return docs.map((doc) =>
-    toPublic(doc, isAuthenticated, userByAlumnusId.get(String(doc._id)))
-  );
+  const docs = await listedRecords();
+  const users = isAuthenticated ? await linkedUsers(docs) : new Map<string, LinkedUserFields>();
+  // toPublic runs on the way out of the cache too, so its checks on links
+  // apply to whatever the cache held.
+  return docs.map((doc) => toPublic(doc, isAuthenticated, users.get(String(doc._id))));
 }
 
 export type DirectoryQueryParams = {
@@ -158,7 +179,11 @@ export type DirectoryQueryParams = {
   isAuthenticated?: boolean;
 };
 
-/** Server-side filtered and paginated directory query for API and SSR consumers. */
+/**
+ * Server-side filtered and paginated directory query for API and SSR consumers.
+ * Not cached: it is keyed by what the visitor typed, so every distinct search
+ * would be a new cache entry.
+ */
 export async function queryDirectoryAlumni(params: DirectoryQueryParams) {
   await connection();
   await connectDB();
@@ -203,17 +228,9 @@ export async function queryDirectoryAlumni(params: DirectoryQueryParams) {
       .lean<AlumnusFields[]>(),
   ]);
 
-  let userByAlumnusId = new Map<string, LinkedUserFields>();
-  if (isAuthenticated && docs.length > 0) {
-    const linkedUsers = await User.find({ alumnusId: { $in: docs.map((d) => d._id) } })
-      .select("alumnusId email rollNumber privacy")
-      .lean<LinkedUserFields[]>();
-    userByAlumnusId = new Map(
-      linkedUsers
-        .filter((u) => u.alumnusId)
-        .map((u) => [String(u.alumnusId), u])
-    );
-  }
+  const userByAlumnusId = isAuthenticated
+    ? await linkedUsers(docs)
+    : new Map<string, LinkedUserFields>();
 
   return {
     total,
@@ -225,42 +242,44 @@ export async function queryDirectoryAlumni(params: DirectoryQueryParams) {
   };
 }
 
+const filled = (value: unknown) => typeof value === "string" && value !== "";
+
+/** Up to `count` different items, picked at random, copying the list only once. */
+function pickRandom<T>(items: T[], count: number): T[] {
+  const pool = [...items];
+  const picked: T[] = [];
+  while (picked.length < count && pool.length > 0) {
+    const index = Math.floor(Math.random() * pool.length);
+    picked.push(pool[index]);
+    pool[index] = pool[pool.length - 1];
+    pool.pop();
+  }
+  return picked;
+}
+
 /**
  * A few listed alumni with a current role, picked at random on each request,
- * for the home page. Returns none if the database can't be reached, so the
- * rest of the page still renders.
+ * for the home page. Returns none if the directory can't be read, so the rest
+ * of the page still renders.
  */
 export async function getSpotlightAlumni(count = 4): Promise<PublicAlumnus[]> {
   await connection();
   try {
-    await connectDB();
-    const projection = Object.fromEntries(
-      PUBLIC_FIELDS.split(" ").map((field) => [field, 1])
+    const candidates = (await listedRecords()).filter(
+      (doc) => filled(doc.role) && filled(doc.company)
     );
-    const baseMatch = {
-      ...LISTED,
-      role: { $type: "string", $ne: "" },
-      company: { $type: "string", $ne: "" },
-    };
-
-    const withPhotos = await Alumnus.aggregate<AlumnusFields>([
-      { $match: { ...baseMatch, photoUrl: { $type: "string", $ne: "" } } },
-      { $sample: { size: count } },
-      { $project: projection },
-    ]);
-
-    if (withPhotos.length >= count) {
-      return withPhotos.map((doc) => toPublic(doc, false));
+    // Those with a photo first; the rest only to make up the number.
+    const hasPhoto = (doc: AlumnusFields) => safePhotoUrl(doc.photoUrl) !== null;
+    const picked = pickRandom(candidates.filter(hasPhoto), count);
+    if (picked.length < count) {
+      picked.push(
+        ...pickRandom(
+          candidates.filter((doc) => !hasPhoto(doc)),
+          count - picked.length
+        )
+      );
     }
-
-    const pickedIds = withPhotos.map((doc) => doc._id);
-    const remaining = await Alumnus.aggregate<AlumnusFields>([
-      { $match: { ...baseMatch, _id: { $nin: pickedIds } } },
-      { $sample: { size: count - withPhotos.length } },
-      { $project: projection },
-    ]);
-
-    return [...withPhotos, ...remaining].map((doc) => toPublic(doc, false));
+    return picked.map((doc) => toPublic(doc, false));
   } catch (error) {
     console.error({ severity: "ERROR", event: "SPOTLIGHT_ALUMNI_FAILED", error });
     return [];
