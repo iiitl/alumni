@@ -8,6 +8,7 @@ const ADMIN_TABS = [
   { href: "/admin/alumni", label: "Alumni Queue" },
   { href: "/admin/events", label: "Events" },
   { href: "/admin/gallery", label: "Gallery" },
+  { href: "/admin/giving", label: "Give Back" },
   { href: "/admin/contacts", label: "Contact Inbox" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/audit", label: "Audit Logs" },

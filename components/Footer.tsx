@@ -5,36 +5,32 @@ const cols: { title: string; links: { href: string; label: string }[] }[] = [
     title: "THE NETWORK",
     links: [
       { href: "/directory", label: "Directory" },
-      { href: "/directory", label: "Batches" },
-      { href: "/events", label: "Chapters" },
-      { href: "/giving", label: "Mentorship" },
+      { href: "/mentorship", label: "Mentorship" },
+      { href: "/jobs", label: "Jobs" },
+      { href: "/claim", label: "Claim Your Profile" },
     ],
   },
   {
-    title: "PROGRAMS",
+    title: "COMMUNITY",
     links: [
-      { href: "/news", label: "Founders Club" },
-      { href: "/giving", label: "Tech Grants" },
-      { href: "/giving", label: "Student Fund" },
       { href: "/events", label: "Events" },
+      { href: "/news", label: "News" },
+      { href: "/gallery", label: "Gallery" },
+      { href: "/giving", label: "Give Back" },
     ],
   },
   {
     title: "AXIOS & IIITL",
     links: [
-      { href: "/about", label: "Axios Technical Society" },
-      { href: "/events", label: "Hackathons" },
-      { href: "/about", label: "Campus" },
-      { href: "/news", label: "Research" },
+      { href: "/about", label: "About" },
+      { href: "/contact", label: "Contact" },
     ],
   },
   {
     title: "LEDGER",
     links: [
-      { href: "/about", label: "Constitution" },
       { href: "/terms", label: "Terms of Use" },
       { href: "/privacy", label: "Privacy Policy" },
-      { href: "/contact", label: "Contact" },
     ],
   },
 ];
