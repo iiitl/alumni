@@ -1,12 +1,15 @@
-import { NextRequest } from 'next/server';
-import { Types } from 'mongoose';
-import AuditLog from '@/models/AuditLog'; 
-import { getClientIp } from '@/lib/client-ip';
+import { NextRequest } from "next/server";
+import { Types } from "mongoose";
+import AuditLog from "@/models/AuditLog";
+import { connectDB } from "@/lib/db";
+import { getClientIp } from "@/lib/client-ip";
 
 interface LogAuditParams {
-  req: NextRequest | Request;
+  req?: NextRequest | Request | { headers: Headers };
   /** Who did it: the signed-in user's id from the session, never from a request header. */
   actorId: Types.ObjectId | string;
+  actorEmail?: string;
+  actorRole: string;
   action: string;
   targetType: string;
   targetId: Types.ObjectId | string;
@@ -14,34 +17,38 @@ interface LogAuditParams {
 }
 
 /**
- * Helper function to create an Audit Log entry.
+ * Records an administrative or security-sensitive action in MongoDB.
+ * Actor identity and role must come exclusively from the verified session.
  */
 export const logAudit = async ({
   req,
   actorId,
+  actorEmail,
+  actorRole,
   action,
   targetType,
   targetId,
   diff,
 }: LogAuditParams): Promise<void> => {
   try {
-    const ip = getClientIp(req.headers);
+    await connectDB();
+    const ip = req ? getClientIp(req.headers) : "server";
+    const userAgent = req
+      ? (req.headers.get("user-agent") || "Unknown Device").slice(0, 512)
+      : "Server Action";
 
-    // The browser sends this, so it can be anything: keep it to a sane length.
-    const userAgent = (req.headers.get('user-agent') || 'Unknown Device').slice(0, 512);
-
-    // Save to database
     await AuditLog.create({
       actorId: new Types.ObjectId(actorId),
+      actorEmail,
+      actorRole,
       action,
       targetType,
-      targetId: new Types.ObjectId(targetId),
+      targetId: String(targetId),
       diff,
       ip,
       userAgent,
     });
-
   } catch (error) {
-    console.error('[AuditLog] Failed to create audit log:', error);
+    console.error("[AuditLog] Failed to create audit log:", error);
   }
 };

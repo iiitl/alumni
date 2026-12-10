@@ -4,7 +4,7 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { connection } from "next/server";
-import { auth } from "@/auth";
+import { getCurrentUser } from "@/lib/rbac";
 import type { NavUser } from "@/components/Navbar";
 
 const dmSans = DM_Sans({
@@ -39,13 +39,16 @@ export const metadata: Metadata = {
 
 /** Who is signed in, for the navbar. A broken session shows as signed out. */
 async function getNavUser(): Promise<NavUser | null> {
-  // Outside the try: during the build this ends prerendering (pages render per
-  // request), and catching it would bake a signed-out navbar into every page.
   await connection();
   try {
-    const session = await auth();
-    if (!session?.user) return null;
-    return { name: session.user.name ?? null, email: session.user.email ?? null };
+    const user = await getCurrentUser();
+    if (!user) return null;
+    return {
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      memberRole: user.memberRole,
+    };
   } catch (error) {
     console.error({ severity: "ERROR", event: "SESSION_READ_FAILED", error });
     return null;

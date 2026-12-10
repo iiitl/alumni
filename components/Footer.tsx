@@ -32,9 +32,9 @@ const cols: { title: string; links: { href: string; label: string }[] }[] = [
     title: "LEDGER",
     links: [
       { href: "/about", label: "Constitution" },
-      { href: "/about", label: "Code of Conduct" },
-      { href: "/about#governance", label: "Privacy" },
-      { href: "/contact", label: "Annual Report" },
+      { href: "/terms", label: "Terms of Use" },
+      { href: "/privacy", label: "Privacy Policy" },
+      { href: "/contact", label: "Contact" },
     ],
   },
 ];

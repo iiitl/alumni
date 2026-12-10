@@ -55,3 +55,6 @@ next-env.d.ts
 
 # Student-hub-ref
 .student-hub-ref/*
+
+#roadmap
+roadmap.md

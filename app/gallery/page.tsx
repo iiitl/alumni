@@ -1,28 +1,31 @@
+import { getCurrentUser } from "@/lib/rbac";
+import { getMyPendingGalleryPhotos, getVisibleGalleryAlbums } from "@/lib/gallery";
 import { PageHeader, Section } from "@/components/Section";
+import GalleryClient from "@/app/gallery/GalleryClient";
 
-export const metadata = { title: "Gallery" };
+export const metadata = { title: "Photo Gallery" };
+export const dynamic = "force-dynamic";
 
-export default function GalleryPage() {
+export default async function GalleryPage() {
+  const user = await getCurrentUser();
+  const [albums, pendingPhotos] = await Promise.all([
+    getVisibleGalleryAlbums(),
+    user ? getMyPendingGalleryPhotos(user.id) : Promise.resolve([]),
+  ]);
+
   return (
     <>
       <PageHeader
-        eyebrow="Memories"
-        title="Gallery"
-        description="Photographs from reunions, events, campus moments, and milestones across IIITL history."
+        eyebrow="CAMPUS & CHAPTER ARCHIVES"
+        title="Alumni Photo Gallery"
+        description="Photographs from reunions, regional chapter dinners, and campus milestones. Any member can upload photos; submissions appear publicly after administrator approval."
       />
       <Section className="py-12">
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <div
-              key={i}
-              className="aspect-square rounded-xl border border-dashed border-border bg-surface"
-            />
-          ))}
-        </div>
-        <p className="mt-6 text-center text-sm text-muted">
-          Photo gallery coming soon. Have memories to share? Send them through
-          the contact page.
-        </p>
+        <GalleryClient
+          initialAlbums={albums}
+          initialPendingPhotos={pendingPhotos}
+          canUpload={Boolean(user)}
+        />
       </Section>
     </>
   );

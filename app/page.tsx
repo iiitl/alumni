@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
-import { events, news } from "@/lib/data";
+import { getPublishedEvents } from "@/lib/events";
+import { getAllNews } from "@/lib/news";
 import { getSpotlightAlumni } from "@/lib/alumni";
 import { cohortLabel } from "@/lib/alumni-display";
 import { AlumnusPhoto } from "@/components/AlumnusPhoto";
@@ -108,7 +109,11 @@ function formatLongDate(isoDate: string) {
 }
 
 export default async function HomePage() {
-  const spotlight = await getSpotlightAlumni();
+  const [spotlight, events, news] = await Promise.all([
+    getSpotlightAlumni(),
+    getPublishedEvents(),
+    getAllNews(),
+  ]);
   const leadNews = news[0];
   const secondaryNews = news.slice(1, 3);
 
@@ -327,67 +332,86 @@ export default async function HomePage() {
           </div>
 
           <div className="overflow-hidden rounded-[4px] border border-border bg-background">
-            {events.slice(0, 3).map((e, idx) => {
-              const style = eventStyles[idx] ?? eventStyles[1];
-              return (
-                <Link
-                  key={e.slug}
-                  href={`/events/${e.slug}`}
-                  className={`group block transition-colors hover:bg-surface-30 ${style.rowClass}`}
-                >
-                  <div className="grid grid-cols-1 items-center gap-[24px] md:grid-cols-12">
-                    {/* Date & Tag (3 cols) */}
-                    <div className="flex flex-col items-start gap-[8px] md:col-span-3">
-                      <span
-                        className={`inline-flex rounded-[2px] border border-border bg-surface px-[11px] pt-[4px] pb-[5.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] ${style.tagClass}`}
-                      >
-                        {e.type}
-                      </span>
-                      <time
-                        dateTime={e.date}
-                        className="text-[14px] font-semibold leading-[18.2px] tracking-[0.35px] text-foreground"
-                      >
-                        {formatLedgerDate(e.date)}
-                      </time>
-                    </div>
+            {events.length === 0 ? (
+              <div className="px-[32px] py-[40px] text-center">
+                <p className="font-serif text-[22px] text-foreground">
+                  No upcoming events scheduled yet.
+                </p>
+                <p className="mt-2 text-sm text-muted">
+                  Check the{" "}
+                  <Link href="/events" className="text-accent underline">
+                    events calendar
+                  </Link>{" "}
+                  or propose a regional meetup via{" "}
+                  <Link href="/contact" className="text-accent underline">
+                    the secretariat
+                  </Link>
+                  .
+                </p>
+              </div>
+            ) : (
+              events.slice(0, 3).map((e, idx) => {
+                const style = eventStyles[idx] ?? eventStyles[1];
+                return (
+                  <Link
+                    key={e.slug}
+                    href={`/events/${e.slug}`}
+                    className={`group block transition-colors hover:bg-surface-30 ${style.rowClass}`}
+                  >
+                    <div className="grid grid-cols-1 items-center gap-[24px] md:grid-cols-12">
+                      {/* Date & Tag (3 cols) */}
+                      <div className="flex flex-col items-start gap-[8px] md:col-span-3">
+                        <span
+                          className={`inline-flex rounded-[2px] border border-border bg-surface px-[11px] pt-[4px] pb-[5.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] ${style.tagClass}`}
+                        >
+                          {e.type}
+                        </span>
+                        <time
+                          dateTime={e.date}
+                          className="text-[14px] font-semibold leading-[18.2px] tracking-[0.35px] text-foreground"
+                        >
+                          {formatLedgerDate(e.date)}
+                        </time>
+                      </div>
 
-                    {/* Main Details (7 cols) */}
-                    <div className="flex flex-col gap-[4px] md:col-span-7">
-                      <h3 className="font-serif text-[22px] font-medium leading-[28.6px] text-foreground transition-colors group-hover:text-accent">
-                        {e.title}
-                      </h3>
-                      <div className="flex items-center gap-[8px]">
-                        <Image
-                          src={style.iconSrc}
-                          alt=""
-                          width={16}
-                          height={16}
-                          className="size-[16px] shrink-0"
-                        />
-                        <span className="text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
-                          {e.location}
+                      {/* Main Details (7 cols) */}
+                      <div className="flex flex-col gap-[4px] md:col-span-7">
+                        <h3 className="font-serif text-[22px] font-medium leading-[28.6px] text-foreground transition-colors group-hover:text-accent">
+                          {e.title}
+                        </h3>
+                        <div className="flex items-center gap-[8px]">
+                          <Image
+                            src={style.iconSrc}
+                            alt=""
+                            width={16}
+                            height={16}
+                            className="size-[16px] shrink-0"
+                          />
+                          <span className="text-[13px] font-normal leading-[18.85px] tracking-[0.065px] text-muted">
+                            {e.location}
+                          </span>
+                        </div>
+                        <p className="max-w-[672px] pt-[4px] text-[13px] font-normal leading-[21.13px] tracking-[0.065px] text-muted">
+                          {e.excerpt}
+                        </p>
+                      </div>
+
+                      {/* Action Link (2 cols) */}
+                      <div className="flex items-center md:col-span-2 md:justify-end">
+                        <span
+                          className={`inline-flex items-center gap-[4px] text-[14px] leading-[18.2px] tracking-[0.14px] ${style.ctaClass}`}
+                        >
+                          <span>{style.ctaLabel}</span>
+                          <span className="font-[family-name:var(--font-symbol)]">
+                            →
+                          </span>
                         </span>
                       </div>
-                      <p className="max-w-[672px] pt-[4px] text-[13px] font-normal leading-[21.13px] tracking-[0.065px] text-muted">
-                        {e.excerpt}
-                      </p>
                     </div>
-
-                    {/* Action Link (2 cols) */}
-                    <div className="flex items-center md:col-span-2 md:justify-end">
-                      <span
-                        className={`inline-flex items-center gap-[4px] text-[14px] leading-[18.2px] tracking-[0.14px] ${style.ctaClass}`}
-                      >
-                        <span>{style.ctaLabel}</span>
-                        <span className="font-[family-name:var(--font-symbol)]">
-                          →
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
+                  </Link>
+                );
+              })
+            )}
           </div>
         </div>
       </section>

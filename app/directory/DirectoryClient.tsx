@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicAlumnus } from "@/lib/alumni";
 import { cohortLabel, currentPosition } from "@/lib/alumni-display";
@@ -65,10 +66,24 @@ function byBatch(direction: 1 | -1) {
   };
 }
 
+export type DirectoryInitialFilters = {
+  q?: string;
+  degree?: string | null;
+  batches?: string[];
+  branches?: string[];
+  cities?: string[];
+  sort?: string | null;
+  page?: number;
+};
+
 export default function DirectoryClient({
   alumni,
+  isAuthenticated = false,
+  initialFilters,
 }: {
   alumni: PublicAlumnus[];
+  isAuthenticated?: boolean;
+  initialFilters?: DirectoryInitialFilters;
 }) {
   const filters = useMemo(() => {
     const batches = tally(alumni.map((a) => (a.batch ? String(a.batch) : null)));
@@ -96,16 +111,54 @@ export default function DirectoryClient({
     .filter(Boolean)
     .join(" · ");
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeDegree, setActiveDegree] = useState<string | null>(null);
-  const [selectedBatches, setSelectedBatches] = useState<string[]>([]);
-  const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
-  const [selectedCities, setSelectedCities] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState(initialFilters?.q ?? "");
+  const [activeDegree, setActiveDegree] = useState<string | null>(
+    initialFilters?.degree ?? null
+  );
+  const [selectedBatches, setSelectedBatches] = useState<string[]>(
+    initialFilters?.batches ?? []
+  );
+  const [selectedBranches, setSelectedBranches] = useState<string[]>(
+    initialFilters?.branches ?? []
+  );
+  const [selectedCities, setSelectedCities] = useState<string[]>(
+    initialFilters?.cities ?? []
+  );
 
-  const [sortBy, setSortBy] = useState<SortOption>("Batch (Newest)");
+  const initialSort: SortOption =
+    initialFilters?.sort === "batch_asc"
+      ? "Batch (Oldest)"
+      : initialFilters?.sort === "name_asc"
+        ? "Name (A–Z)"
+        : "Batch (Newest)";
+  const [sortBy, setSortBy] = useState<SortOption>(initialSort);
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(initialFilters?.page ?? 1);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    if (activeDegree) params.set("degree", activeDegree);
+    if (selectedBatches.length > 0) params.set("batch", selectedBatches.join(","));
+    if (selectedBranches.length > 0) params.set("branch", selectedBranches.join(","));
+    if (selectedCities.length > 0) params.set("city", selectedCities.join(","));
+    if (sortBy === "Batch (Oldest)") params.set("sort", "batch_asc");
+    else if (sortBy === "Name (A–Z)") params.set("sort", "name_asc");
+    if (currentPage > 1) params.set("page", String(currentPage));
+
+    const qs = params.toString();
+    const targetUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, "", targetUrl);
+  }, [
+    searchQuery,
+    activeDegree,
+    selectedBatches,
+    selectedBranches,
+    selectedCities,
+    sortBy,
+    currentPage,
+  ]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const sortDropdownRef = useRef<HTMLDivElement>(null);
@@ -743,8 +796,8 @@ export default function DirectoryClient({
                         )}
                       </div>
 
-                      {(a.skills.length > 0 || a.linkedinUrl) && (
-                        <div className="flex items-center justify-between gap-[8px] border-t border-border pt-[12px]">
+                      {(a.skills.length > 0 || a.linkedinUrl || a.contactEmail || a.openToMentorship || !isAuthenticated) && (
+                        <div className="flex flex-wrap items-center justify-between gap-[8px] border-t border-border pt-[12px]">
                           <div className="flex flex-wrap items-center gap-[6px]">
                             {a.skills.slice(0, MAX_SKILL_BADGES).map((skill) => (
                               <span
@@ -754,18 +807,45 @@ export default function DirectoryClient({
                                 {skill}
                               </span>
                             ))}
+                            {a.contactEmail && (
+                              <span className="rounded-[2px] border border-border bg-background px-[7px] py-[2px] font-mono text-[10px] text-brand">
+                                {a.contactEmail}
+                              </span>
+                            )}
+                            {a.rollNumber && (
+                              <span className="rounded-[2px] border border-border bg-background px-[7px] py-[2px] font-mono text-[10px] text-muted">
+                                {a.rollNumber}
+                              </span>
+                            )}
                           </div>
-                          {a.linkedinUrl && (
-                            <a
-                              href={a.linkedinUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`${a.name} on LinkedIn (opens in a new tab)`}
-                              className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-foreground transition-colors hover:text-accent"
-                            >
-                              LINKEDIN ↗
-                            </a>
-                          )}
+                          <div className="flex items-center gap-3">
+                            {a.openToMentorship && a.userId && (
+                              <Link
+                                href={`/mentorship?mentor=${a.userId}`}
+                                className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-brand transition-colors hover:underline"
+                              >
+                                MENTOR →
+                              </Link>
+                            )}
+                            {a.linkedinUrl ? (
+                              <a
+                                href={a.linkedinUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`${a.name} on LinkedIn (opens in a new tab)`}
+                                className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-foreground transition-colors hover:text-accent"
+                              >
+                                LINKEDIN ↗
+                              </a>
+                            ) : !isAuthenticated ? (
+                              <Link
+                                href="/login"
+                                className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.6px] text-muted transition-colors hover:text-accent"
+                              >
+                                SIGN IN FOR CONTACT
+                              </Link>
+                            ) : null}
+                          </div>
                         </div>
                       )}
                     </article>
