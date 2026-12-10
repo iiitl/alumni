@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
 import { getPublishedEvents } from "@/lib/events";
-import { getAllNews } from "@/lib/news";
 import { getSpotlightAlumni } from "@/lib/alumni";
 import { cohortLabel } from "@/lib/alumni-display";
 import { AlumnusPhoto } from "@/components/AlumnusPhoto";
@@ -97,25 +96,11 @@ function formatLedgerDate(isoDate: string) {
     .toUpperCase();
 }
 
-function formatLongDate(isoDate: string) {
-  return new Date(`${isoDate}T00:00:00Z`)
-    .toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    })
-    .toUpperCase();
-}
-
 export default async function HomePage() {
-  const [spotlight, events, news] = await Promise.all([
+  const [spotlight, events] = await Promise.all([
     getSpotlightAlumni(),
     getPublishedEvents(),
-    getAllNews(),
   ]);
-  const leadNews = news[0];
-  const secondaryNews = news.slice(1, 3);
 
   return (
     <div className="bg-background text-foreground">
@@ -503,158 +488,6 @@ export default async function HomePage() {
           </div>
         </section>
       )}
-
-      {/* SECTION 5: FROM THE DESK (NEWSPAPER-STYLE NEWS) */}
-      <section className="border-b border-border bg-background pt-[64px] pb-[65px]">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-[32px] px-6 lg:px-[48px]">
-          <div className="flex flex-col gap-[8px] border-b border-border pt-[6px] pb-[17px]">
-            <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-muted">
-              CAMPUS DISPATCHES &amp; ALUMNI NEWS
-            </span>
-            <h2 className="font-serif text-[34px] font-normal leading-[1.2] tracking-[-0.6px] text-foreground sm:text-[40px] sm:leading-[48px]">
-              From the Desk
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-[48px] lg:grid-cols-12">
-            {/* Left Column (7 cols): Lead Story */}
-            {leadNews && (
-              <article className="flex flex-col justify-between lg:col-span-7">
-                <div className="flex flex-col gap-[11.1px] pb-[24px]">
-                  <div className="relative aspect-video w-full overflow-hidden rounded-[4px] border border-border bg-surface">
-                    <Image
-                      src="/figma/news-lead.png"
-                      alt={leadNews.title}
-                      fill
-                      priority
-                      sizes="(min-width: 1024px) 671px, 100vw"
-                      className="object-cover"
-                    />
-                    <div className="absolute right-[12px] bottom-[12px] bg-background-90 px-[8px] pt-px pb-[2.19px]">
-                      <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-muted">
-                        AXIOS ARCHIVES · MARCH 2026
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-[8px] pt-[12.91px]">
-                    <time
-                      dateTime={leadNews.date}
-                      className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-accent"
-                    >
-                      {formatLongDate(leadNews.date)}
-                    </time>
-                    <span className="text-[12px] leading-[16px] text-muted">
-                      ·
-                    </span>
-                    <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
-                      {leadNews.category}
-                    </span>
-                    <span className="text-[12px] leading-[16px] text-muted">
-                      ·
-                    </span>
-                    <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-brand">
-                      STUDENT ENDOWMENT
-                    </span>
-                  </div>
-
-                  <h3 className="font-serif text-[26px] font-normal leading-[1.3] tracking-[-0.3px] text-foreground sm:text-[30px] sm:leading-[41.25px]">
-                    {leadNews.title}
-                  </h3>
-
-                  <p className="pt-[0.9px] text-[15px] font-normal leading-[24.38px] text-muted">
-                    {leadNews.excerpt}
-                  </p>
-                </div>
-
-                <div className="pt-[2.5px]">
-                  <Link
-                    href={`/news/${leadNews.slug}`}
-                    className="inline-flex items-center gap-[4px] border-b border-foreground pb-[3px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-foreground transition-colors hover:border-accent hover:text-accent"
-                  >
-                    <span>Read dispatch</span>
-                    <span className="font-[family-name:var(--font-symbol)]">
-                      →
-                    </span>
-                  </Link>
-                </div>
-              </article>
-            )}
-
-            {/* Right Column (5 cols): Stacked Stories */}
-            <div className="flex flex-col justify-between gap-[32px] lg:col-span-5 lg:border-l lg:border-border lg:pl-[41px]">
-              <div>
-                {secondaryNews.map((n, idx) => {
-                  const isFirst = idx === 0;
-                  return (
-                    <article
-                      key={n.slug}
-                      className={`flex flex-col gap-[8px] ${
-                        isFirst
-                          ? "pb-[34.5px]"
-                          : "border-t border-border pt-[33px] pb-[2.5px]"
-                      }`}
-                    >
-                      <div className="flex items-center gap-[8px]">
-                        <time
-                          dateTime={n.date}
-                          className={`text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] ${
-                            isFirst ? "text-accent" : "text-brand"
-                          }`}
-                        >
-                          {formatLongDate(n.date)}
-                        </time>
-                        <span className="text-[12px] leading-[16px] text-muted">
-                          ·
-                        </span>
-                        <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-muted">
-                          {n.category}
-                        </span>
-                      </div>
-
-                      <h4 className="font-serif text-[22px] font-medium leading-[30.25px] text-foreground">
-                        {n.title}
-                      </h4>
-
-                      <p className="text-[13px] font-normal leading-[21.13px] tracking-[0.065px] text-muted">
-                        {n.excerpt}
-                      </p>
-
-                      <div className="pt-[10.5px]">
-                        <Link
-                          href={`/news/${n.slug}`}
-                          className="inline-flex items-center gap-[4px] text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-foreground transition-colors hover:text-accent"
-                        >
-                          <span>
-                            {isFirst ? "Read story" : "View photo gallery"}
-                          </span>
-                          <span className="font-[family-name:var(--font-symbol)]">
-                            →
-                          </span>
-                        </Link>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-
-              <div className="pt-[32px]">
-                <div className="flex items-center justify-between gap-[16px] rounded-[4px] border border-border bg-surface p-[17px]">
-                  <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.55px] text-foreground">
-                    SUBMIT A DISPATCH OR EXIT
-                  </span>
-                  <Link
-                    href="/contact"
-                    className="shrink-0 text-[11px] font-bold uppercase leading-[13.2px] tracking-[0.88px] text-accent hover:underline"
-                  >
-                    CONTRIBUTE →
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* SECTION 6: GIVE BACK BAND */}
       <section className="bg-brand px-6 py-[64px] lg:px-[48px]">

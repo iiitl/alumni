@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { SessionUserRecord } from "@/lib/rbac";
-import { formatMemberRoleLabel } from "@/lib/iiitl-identity";
 
 export function DashboardShell({
   user,
@@ -21,35 +20,7 @@ export function DashboardShell({
         <div className="mx-auto max-w-[1280px] px-6 py-8 lg:px-[48px]">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-[2px] border border-border bg-background px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.88px] text-brand uppercase">
-                  {formatMemberRoleLabel(user.memberRole)}
-                </span>
-                {user.role !== "user" && (
-                  <span className="rounded-[2px] border border-accent/40 bg-accent/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-accent uppercase">
-                    {user.role === "owner" ? "Site Owner" : "Admin"}
-                  </span>
-                )}
-                <span
-                  className={`rounded-[2px] px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${
-                    user.verificationStatus === "verified"
-                      ? "border border-status-active/30 bg-status-active/10 text-status-active"
-                      : user.verificationStatus === "pending"
-                        ? "border border-brand/30 bg-brand/10 text-brand"
-                        : "border border-border bg-background text-muted"
-                  }`}
-                >
-                  {user.verificationStatus === "verified"
-                    ? `Verified (${user.verificationMethod.replace("_", " ")})`
-                    : user.verificationStatus === "pending"
-                      ? "Pending Admin Verification"
-                      : user.verificationStatus === "rejected"
-                        ? "Verification Rejected"
-                        : "Unverified · Email Confirmed"}
-                </span>
-              </div>
-
-              <h1 className="mt-3 font-serif text-3xl font-normal text-foreground sm:text-4xl">
+              <h1 className="font-serif text-3xl font-normal text-foreground sm:text-4xl">
                 {title}
               </h1>
               <p className="mt-1 text-sm text-muted">{subtitle}</p>

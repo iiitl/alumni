@@ -93,7 +93,7 @@ export default async function LoginPage(props: {
 
           <div className="relative h-[256px] w-full overflow-hidden rounded-[4px] border border-border shadow-button">
             <Image
-              src="/figma/about/campus-banner.png"
+              src="/figma/login/campus-banner.jpg"
               alt="IIIT Lucknow's permanent campus at Chak Ganjaria"
               fill
               sizes="(min-width: 1024px) 40vw, 100vw"
@@ -118,39 +118,14 @@ export default async function LoginPage(props: {
               </span>
             </div>
           </div>
-
-          <p className="text-[12px] leading-[19.5px] text-muted">
-            Maintained independently by <span className="font-medium text-foreground">Axios</span>,
-            the student technical society of IIIT Lucknow. Free, non-commercial, and
-            steward-governed.
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-y-[8px] border-t border-border pt-[25px]">
-          <span className="font-mono text-[11px] leading-[16.5px] tracking-[0.275px] text-muted uppercase">
-            DIRECTORY · EVENTS · JOBS
-          </span>
-          <div className="flex items-center gap-[6px]">
-            <span className="size-[6px] rounded-full bg-status-active" aria-hidden="true" />
-            <span className="font-mono text-[11px] leading-[16.5px] font-medium text-foreground uppercase">
-              COMMUNITY-RUN BY AXIOS
-            </span>
-          </div>
-        </div>
+        <div className="hidden lg:block" aria-hidden="true" />
       </aside>
 
       <section className="flex flex-1 items-center justify-center bg-background px-6 py-12 sm:p-[64px]">
         <div className="flex w-full max-w-[420px] flex-col gap-[28px]">
           <div className="flex flex-col gap-[8px] pt-[2px]">
-            <div className="flex items-center gap-[8px]">
-              <span className="inline-flex items-center rounded-[4px] border border-border bg-surface px-[11px] py-[3px] font-mono text-[11px] leading-[16.5px] font-semibold tracking-[1.1px] text-brand uppercase">
-                MEMBER ACCESS
-              </span>
-              <span className="font-mono text-[10px] leading-[15px] text-muted">
-                Folio 07/A
-              </span>
-            </div>
-
             <h1 className="font-serif text-[36px] leading-[40px] font-semibold tracking-[-0.9px] text-foreground">
               Welcome back
             </h1>

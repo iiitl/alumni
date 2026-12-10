@@ -97,7 +97,7 @@ export default function EventsClient({ events }: { events: PublicEventItem[] }) 
           <section className="grid grid-cols-1 overflow-hidden rounded-[4px] border border-border bg-surface lg:grid-cols-12">
             <div className="relative min-h-[280px] border-b border-border bg-background lg:col-span-6 lg:border-r lg:border-b-0">
               <Image
-                src="/figma/events/featured-campus.png"
+                src="/figma/events/featured-campus.jpg"
                 alt={featuredEvent.title}
                 fill
                 priority

@@ -50,10 +50,39 @@ const SEED_EVENTS = [
 
 const SEED_ALUMNI = [
   {
+    linkedinSlug: "aditya-mahamuni",
+    linkedinUrl: "https://www.linkedin.com/in/aditya-mahamuni/",
+    name: "Aditya Mahamuni",
+    headline: "Software & Systems Engineer · IIIT Lucknow",
+    role: "Software Engineer",
+    company: "CoreStack Systems",
+    city: "Bengaluru",
+    location: "Bengaluru, Karnataka, India",
+    batch: 2024,
+    degree: "B.Tech",
+    program: "B.Tech Computer Science & Artificial Intelligence",
+    branch: "CSAI",
+    skills: ["TypeScript", "Distributed Systems", "Go"],
+    photoUrl: "/alumni/aditya-mahamuni.jpg",
+    education: [
+      {
+        school: "Indian Institute of Information Technology, Lucknow",
+        degree: "B.Tech",
+        fieldOfStudy: "Computer Science & AI",
+        startYear: 2020,
+        endYear: 2024,
+        isIiitl: true,
+      },
+    ],
+    iiitlEducationFound: true,
+    verificationStatus: "approved",
+    source: "seed",
+  },
+  {
     linkedinSlug: "digvijay555",
     linkedinUrl: "https://www.linkedin.com/in/digvijay555/",
-    name: "Digvijay",
-    headline: "Software Engineer · IIIT Lucknow (Dummy Seed Profile)",
+    name: "Digvijay Deshmukh",
+    headline: "Systems & Referral Lead · IIIT Lucknow",
     role: "Software Engineer",
     company: "Acme Systems",
     city: "Bengaluru",
@@ -63,6 +92,7 @@ const SEED_ALUMNI = [
     program: "B.Tech Computer Science & Artificial Intelligence",
     branch: "CSAI",
     skills: ["TypeScript", "Next.js", "Systems"],
+    photoUrl: "/alumni/digvijay-deshmukh.jpg",
     education: [
       {
         school: "Indian Institute of Information Technology, Lucknow",
@@ -81,7 +111,7 @@ const SEED_ALUMNI = [
     linkedinSlug: "omswami2004",
     linkedinUrl: "https://www.linkedin.com/in/omswami2004/",
     name: "Om Swami",
-    headline: "Backend Engineer · IIIT Lucknow (Dummy Seed Profile)",
+    headline: "Backend & Infrastructure Engineer · IIIT Lucknow",
     role: "Backend Engineer",
     company: "CloudScale India",
     city: "Hyderabad",
@@ -91,6 +121,7 @@ const SEED_ALUMNI = [
     program: "B.Tech Information Technology",
     branch: "IT",
     skills: ["Go", "Node.js", "MongoDB"],
+    photoUrl: "/alumni/om-swami.jpg",
     education: [
       {
         school: "Indian Institute of Information Technology, Lucknow",
@@ -109,7 +140,7 @@ const SEED_ALUMNI = [
     linkedinSlug: "soham-balwant-85406928a",
     linkedinUrl: "https://www.linkedin.com/in/soham-balwant-85406928a/",
     name: "Soham Balwant",
-    headline: "ML & Full-Stack Engineer · IIIT Lucknow (Dummy Seed Profile)",
+    headline: "ML & Full-Stack Engineer · IIIT Lucknow",
     role: "ML Engineer",
     company: "DataForge Labs",
     city: "Pune",
@@ -119,6 +150,7 @@ const SEED_ALUMNI = [
     program: "B.Tech Computer Science and Engineering",
     branch: "CSE",
     skills: ["Python", "PyTorch", "React"],
+    photoUrl: "/alumni/soham-balwant.jpg",
     education: [
       {
         school: "Indian Institute of Information Technology, Lucknow",

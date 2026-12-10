@@ -3,44 +3,6 @@ import Link from "next/link";
 
 export const metadata = { title: "About" };
 
-const ledgerRows = [
-  {
-    label: "SYSTEM STATUS",
-    value: "Early Release · Active",
-    type: "status" as const,
-  },
-  {
-    label: "STEWARDED BY",
-    value: "Axios — Technical Society of IIITL",
-    type: "text" as const,
-  },
-  {
-    label: "CODEBASE LICENSE",
-    value: "AGPL-3.0 (Copyleft)",
-    type: "plain" as const,
-  },
-  {
-    label: "CAMPUS SEAT",
-    value: "Chak Ganjaria, Lucknow 226002",
-    type: "text" as const,
-  },
-  {
-    label: "HISTORICAL RANGE",
-    value: "Inaugural 2015 – 2026",
-    type: "text" as const,
-  },
-  {
-    label: "REGISTRY",
-    value: "Opt-in, via the alumni form",
-    type: "highlight" as const,
-  },
-  {
-    label: "DIRECT DESK",
-    value: "alumni@axiosiiitl.dev",
-    type: "link" as const,
-  },
-];
-
 const participationItems = [
   {
     lead: "Claim your identity record:",
@@ -58,44 +20,44 @@ const participationItems = [
 
 const peopleBehind = [
   {
-    avatar: "/figma/about/varun-khare.png",
-    batch: "'16 CSE (FOUNDING)",
-    tag: "#Infrastructure",
+    avatar: "/alumni/aditya-mahamuni.jpg",
+    batch: "'24 CSAI",
+    tag: "#Systems",
     tagTone: "accent" as const,
-    name: "Varun Khare",
-    role: "Alumni Custodian & Advisory",
+    name: "Aditya Mahamuni",
+    role: "Alumni Custodian & Systems Lead",
     city: "Bengaluru, IN",
-    badge: "Staff Eng.",
+    badge: "Software Eng.",
   },
   {
-    avatar: "/figma/about/siddharth-rao.png",
-    batch: "'18 IT",
+    avatar: "/alumni/om-swami.jpg",
+    batch: "'25 IT",
+    tag: "#Backend",
+    tagTone: "brand" as const,
+    name: "Om Swami",
+    role: "Backend & Infrastructure Lead",
+    city: "Hyderabad, IN",
+    badge: "Backend Eng.",
+  },
+  {
+    avatar: "/alumni/digvijay-deshmukh.jpg",
+    batch: "'23 CSAI",
     tag: "#Architecture",
-    tagTone: "brand" as const,
-    name: "Siddharth Rao",
-    role: "Systems & Referral Lead",
-    city: "San Francisco, US",
-    badge: "Distributed Sys.",
-  },
-  {
-    avatar: "/figma/about/meera-iyer.png",
-    batch: "'19 CSAI",
-    tag: "#DeepTech",
     tagTone: "accent" as const,
-    name: "Meera Iyer",
-    role: "Research Mentorship Lead",
-    city: "London, UK",
-    badge: "PhD Fellow",
+    name: "Digvijay Deshmukh",
+    role: "Systems & Referral Lead",
+    city: "Bengaluru, IN",
+    badge: "Software Eng.",
   },
   {
-    avatar: "/figma/about/kabir-sengupta.png",
-    batch: "'25 CSE (AXIOS LEAD)",
-    tag: "#Frontend",
+    avatar: "/alumni/soham-balwant.jpg",
+    batch: "'24 CSE",
+    tag: "#ML & Full-Stack",
     tagTone: "brand" as const,
-    name: "Kabir Sengupta",
+    name: "Soham Balwant",
     role: "Core Platform Maintainer",
-    city: "Lucknow Campus",
-    badge: "Undergraduate",
+    city: "Pune, IN",
+    badge: "ML Engineer",
   },
 ];
 
@@ -105,16 +67,6 @@ export default function AboutPage() {
       {/* SECTION 1: EDITORIAL HEADER & ARCHIVAL CONTEXT */}
       <section className="border-b border-border bg-background">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-[24px] px-6 pt-[40px] pb-[48px] lg:px-[48px] lg:pt-[48px] lg:pb-[56px]">
-          <div className="flex items-center gap-[10px]">
-            <span
-              className="size-[8px] shrink-0 rounded-[12px] bg-accent"
-              aria-hidden="true"
-            />
-            <span className="text-[11px] font-semibold uppercase leading-[13.2px] tracking-[1.54px] text-muted">
-              ABOUT THIS PROJECT · ARCHIVE FOLIO 06 · CHAK GANJARIA, LUCKNOW
-            </span>
-          </div>
-
           <div className="flex max-w-[896px] flex-col gap-[23.25px]">
             <h1 className="font-serif text-[40px] font-normal leading-[1.12] tracking-[-1.04px] text-foreground sm:text-[52px] sm:leading-[58.24px]">
               Built by students and alumni, for the IIIT Lucknow community.
@@ -134,7 +86,7 @@ export default function AboutPage() {
           <div className="relative overflow-hidden rounded-[2px] border border-border bg-surface pt-[16px]">
             <div className="relative h-[220px] w-full overflow-hidden sm:h-[320px]">
               <Image
-                src="/figma/about/campus-banner.png"
+                src="/figma/about/campus-banner-wide.jpg"
                 alt="Permanent Campus — IIIT Lucknow at Chak Ganjaria, Ahmamau"
                 fill
                 priority
@@ -167,12 +119,12 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* SECTION 2: NARRATIVE & PROJECT LEDGER (ASYMMETRIC 2-COLUMN BROADSIDE) */}
+      {/* SECTION 2: NARRATIVE */}
       <section className="bg-background">
         <div className="mx-auto max-w-[1280px] px-6 py-[48px] lg:px-[48px] lg:py-[64px]">
-          <div className="grid grid-cols-1 items-start gap-[48px] lg:grid-cols-12 lg:gap-[64px]">
-            {/* Left Editorial Essay (7 Columns) */}
-            <article className="flex flex-col lg:col-span-7">
+          <div className="max-w-[896px]">
+            {/* Editorial Essay */}
+            <article className="flex flex-col">
               {/* Narrative Section 1 */}
               <div className="flex flex-col">
                 <div className="flex items-center gap-[12px]">
@@ -286,101 +238,6 @@ export default function AboutPage() {
                 </div>
               </div>
             </article>
-
-            {/* Right Ledger & Registry Card (5 Columns) */}
-            <aside
-              aria-label="Project ledger and metrics"
-              className="lg:col-span-5 lg:sticky lg:top-[88px] lg:max-h-[calc(100dvh-104px)] lg:overflow-y-auto lg:overscroll-contain"
-            >
-              <div className="flex flex-col rounded-[2px] border border-border bg-surface p-[24px] sm:p-[33px]">
-                {/* Ledger Header */}
-                <div className="flex items-center justify-between gap-2 border-b border-border pb-[17px]">
-                  <div className="flex items-center gap-[10px]">
-                    <Image
-                      src="/figma/about/icon-ledger-badge.svg"
-                      alt=""
-                      width={20}
-                      height={28}
-                      className="h-[28px] w-[20px] shrink-0"
-                    />
-                    <span className="text-[11px] font-bold uppercase leading-[13.2px] tracking-[1.32px] text-foreground">
-                      PROJECT LEDGER &amp; METRICS
-                    </span>
-                  </div>
-
-                  <span className="shrink-0 rounded-[2px] border border-border bg-background px-[9px] pt-[2px] pb-[3.19px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-brand">
-                    FOLIO #2026
-                  </span>
-                </div>
-
-                {/* Ledger Key-Value Rows */}
-                <div className="flex flex-col pb-[24px]">
-                  {ledgerRows.map((row, idx) => (
-                    <div
-                      key={row.label}
-                      className={`flex items-center justify-between gap-4 py-[12px] ${
-                        idx > 0 ? "border-t border-border" : ""
-                      }`}
-                    >
-                      <span className="shrink-0 text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-muted">
-                        {row.label}
-                      </span>
-
-                      {row.type === "status" ? (
-                        <span className="flex items-center gap-[6px] text-[11px] font-medium leading-[13.2px] tracking-[0.88px] text-foreground">
-                          <span
-                            className="size-[6px] shrink-0 rounded-[12px] bg-[#047857]"
-                            aria-hidden="true"
-                          />
-                          <span>{row.value}</span>
-                        </span>
-                      ) : row.type === "highlight" ? (
-                        <span className="text-right text-[14px] font-bold leading-[20px] tracking-[0.88px] text-accent">
-                          {row.value}
-                        </span>
-                      ) : row.type === "link" ? (
-                        <Link
-                          href="/contact"
-                          className="text-right text-[11px] font-medium leading-[13.2px] tracking-[0.88px] text-brand hover:underline"
-                        >
-                          {row.value}
-                        </Link>
-                      ) : (
-                        <span
-                          className={`text-right text-[11px] font-medium leading-[13.2px] text-foreground ${
-                            row.type === "plain" ? "" : "tracking-[0.88px]"
-                          }`}
-                        >
-                          {row.value}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Underwritten Endowment Notice */}
-                <div className="flex items-start gap-[10px] rounded-[2px] border border-border bg-background px-[17px] pt-[21px] pb-[17px]">
-                  <Image
-                    src="/figma/about/icon-shield.svg"
-                    alt=""
-                    width={16}
-                    height={26}
-                    className="h-[26px] w-[16px] shrink-0"
-                  />
-                  <p className="text-[13px] font-normal leading-[21.13px] tracking-[0.065px] text-muted">
-                    All hosting, compute, and domain costs are underwritten
-                    independently by alumni grants. We never collect recruitment
-                    fees, charge membership dues, or monetize identity metadata.
-                  </p>
-                </div>
-
-                {/* Verification Stamp */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-[32px] text-[11px] font-semibold uppercase leading-[13.2px] tracking-[0.88px] text-muted">
-                  <span>LEDGER HASH: 9B7E·2015–26</span>
-                  <span>ISSUED: LUCKNOW, UP</span>
-                </div>
-              </div>
-            </aside>
           </div>
         </div>
       </section>
