@@ -48,6 +48,13 @@ export default function PrivacyPage() {
                 mentorship requests, and private in-site message threads.
               </li>
               <li>
+                <strong>Donation Reports:</strong> If you tell us about a donation on the Give Back
+                page, we keep your name, email, optional phone and batch, the amount, date and
+                transaction reference, and your note. Only site administrators see them, to match
+                your transfer with the alumni fund&apos;s account statement, which they may share
+                with the institute&apos;s accounts office for that purpose.
+              </li>
+              <li>
                 <strong>Security &amp; Audit Logs:</strong> Rate-limit counters (Upstash Redis) and
                 administrative audit logs storing IP addresses and user agents for abuse prevention.
               </li>

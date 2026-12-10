@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { getAdmin } from "@/lib/admin";
 import { GIVING_PAGE_ID } from "@/lib/giving";
-import { ACCOUNT_FIELDS, parseGivingInput } from "@/lib/giving-input";
+import { parseGivingInput } from "@/lib/giving-input";
 import { withRateLimit } from "@/lib/with-ratelimit";
 import { logAudit } from "@/utils/auditLogger";
 import GivingPage from "@/models/GivingPage";
@@ -25,22 +25,13 @@ export const PUT = withRateLimit(
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
-    const { account, sections } = parsed.value;
-
-    // Each account field is set or removed on its own, so clearing a field in
-    // the editor takes it off the page.
-    const set: Record<string, unknown> = { sections, updatedBy: admin.id };
-    const unset: Record<string, ""> = {};
-    for (const field of ACCOUNT_FIELDS) {
-      if (account[field]) set[`account.${field}`] = account[field];
-      else unset[`account.${field}`] = "";
-    }
+    const { sections } = parsed.value;
 
     await connectDB();
-    const before = await GivingPage.findById(GIVING_PAGE_ID).select("account sections").lean();
+    const before = await GivingPage.findById(GIVING_PAGE_ID).select("sections").lean();
     await GivingPage.updateOne(
       { _id: GIVING_PAGE_ID },
-      { $set: set, ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}) },
+      { $set: { sections, updatedBy: admin.id } },
       { upsert: true }
     );
 
@@ -53,7 +44,6 @@ export const PUT = withRateLimit(
       targetType: "GivingPage",
       targetId: GIVING_PAGE_ID,
       diff: {
-        account: { from: before?.account ?? {}, to: account },
         sectionTitles: {
           from: (before?.sections ?? []).map((s) => s.title),
           to: sections.map((s) => s.title),
@@ -61,7 +51,7 @@ export const PUT = withRateLimit(
       },
     });
 
-    return NextResponse.json({ success: true, content: { account, sections } });
+    return NextResponse.json({ success: true, content: { sections } });
   },
   { key: "admin:giving", maxRequests: 20, window: "1 m" }
 );

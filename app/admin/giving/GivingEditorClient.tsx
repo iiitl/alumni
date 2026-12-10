@@ -3,33 +3,19 @@
 import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ACCOUNT_FIELDS,
-  ACCOUNT_LABELS,
   MAX_SECTION_BODY,
   MAX_SECTION_TITLE,
   MAX_SECTIONS,
-  type AccountField,
-  type GivingAccount,
   type GivingContent,
 } from "@/lib/giving-input";
 
 type EditableSection = { key: number; title: string; body: string };
-
-const PLACEHOLDERS: Record<AccountField, string> = {
-  holderName: "Name on the account",
-  bankName: "e.g. State Bank of India",
-  accountNumber: "e.g. 12345678901",
-  ifsc: "e.g. SBIN0001234",
-  branch: "e.g. Chak Ganjaria, Lucknow",
-  upiId: "e.g. name@sbi",
-};
 
 const inputClass =
   "w-full rounded-[4px] border border-border bg-background px-3 py-2 text-sm";
 
 export default function GivingEditorClient({ initialContent }: { initialContent: GivingContent }) {
   const nextKey = useRef(initialContent.sections.length);
-  const [account, setAccount] = useState<GivingAccount>(initialContent.account);
   const [sections, setSections] = useState<EditableSection[]>(
     initialContent.sections.map((s, i) => ({ key: i, ...s }))
   );
@@ -61,7 +47,6 @@ export default function GivingEditorClient({ initialContent }: { initialContent:
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          account,
           sections: sections.map(({ title, body }) => ({ title, body })),
         }),
       });
@@ -74,9 +59,8 @@ export default function GivingEditorClient({ initialContent }: { initialContent:
         return;
       }
       // Show what was saved: trimmed values, blank sections dropped.
-      setAccount(data.content.account);
       setSections(data.content.sections.map((s) => ({ key: nextKey.current++, ...s })));
-      setMsg({ ok: true, text: "Saved. The Give Back page now shows these details." });
+      setMsg({ ok: true, text: "Saved. The Give Back page now shows these sections." });
     } catch {
       setMsg({ ok: false, text: "Could not reach the server. Nothing was saved." });
     } finally {
@@ -99,31 +83,11 @@ export default function GivingEditorClient({ initialContent }: { initialContent:
         </div>
       )}
 
-      <fieldset className="grid gap-4 rounded-[4px] border border-border bg-surface p-6 sm:grid-cols-2">
-        <legend className="px-1 font-serif text-2xl">Bank account</legend>
-        {ACCOUNT_FIELDS.map((field) => (
-          <label key={field} className="space-y-1 text-sm">
-            <span className="font-medium text-foreground">{ACCOUNT_LABELS[field]}</span>
-            <input
-              type="text"
-              value={account[field] ?? ""}
-              onChange={(e) => setAccount((prev) => ({ ...prev, [field]: e.target.value }))}
-              placeholder={PLACEHOLDERS[field]}
-              autoComplete="off"
-              spellCheck={false}
-              className={`${inputClass} ${
-                field === "accountNumber" || field === "ifsc" || field === "upiId" ? "font-mono" : ""
-              }`}
-            />
-          </label>
-        ))}
-      </fieldset>
-
       <fieldset className="space-y-4 rounded-[4px] border border-border bg-surface p-6">
         <legend className="px-1 font-serif text-2xl">Sections</legend>
         <p className="text-sm text-muted">
           Optional text shown below the bank details, in this order. Plain text; blank lines
-          start a new paragraph.
+          start a new paragraph. The bank details themselves are fixed in the site&apos;s code.
         </p>
 
         {sections.map((section, index) => (

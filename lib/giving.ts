@@ -1,24 +1,19 @@
 import { connection } from "next/server";
 import { connectDB } from "@/lib/db";
 import GivingPage, { type IGivingPage } from "@/models/GivingPage";
-import { ACCOUNT_FIELDS, type GivingAccount, type GivingContent } from "@/lib/giving-input";
+import type { GivingContent } from "@/lib/giving-input";
 
 /** The `_id` of the one document that holds the Give Back page. */
 export const GIVING_PAGE_ID = "giving";
 
-function toContent(doc: Pick<IGivingPage, "account" | "sections"> | null): GivingContent {
-  const account: GivingAccount = {};
-  for (const field of ACCOUNT_FIELDS) {
-    const value = doc?.account?.[field];
-    if (typeof value === "string" && value) account[field] = value;
-  }
+function toContent(doc: Pick<IGivingPage, "sections"> | null): GivingContent {
   const sections = (doc?.sections ?? []).map((s) => ({ title: s.title, body: s.body ?? "" }));
-  return { account, sections };
+  return { sections };
 }
 
 async function load(): Promise<GivingContent> {
   await connectDB();
-  const doc = await GivingPage.findById(GIVING_PAGE_ID).select("account sections").lean();
+  const doc = await GivingPage.findById(GIVING_PAGE_ID).select("sections").lean();
   return toContent(doc);
 }
 
@@ -40,6 +35,6 @@ export async function getGivingContent(): Promise<GivingContent> {
     return await load();
   } catch (error) {
     console.error({ severity: "ERROR", event: "GET_GIVING_PAGE_FAILED", error });
-    return { account: {}, sections: [] };
+    return { sections: [] };
   }
 }
