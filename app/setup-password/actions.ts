@@ -8,6 +8,11 @@ import { redirect } from "next/navigation";
 import { MIN_PASSWORD_LENGTH, isSignupToken, passwordProblem } from "@/lib/auth-utils";
 import { clientIpKey } from "@/lib/client-ip";
 import { limit } from "@/lib/ratelimit";
+import {
+  inferIdentityFromEmailOrRoll,
+  resolveInitialVerificationStatus,
+} from "@/lib/iiitl-identity";
+import { isOwnerEmail } from "@/lib/rbac";
 
 export async function completeGoogleSignup(token: string, formData: FormData) {
   const trimmedToken = typeof token === "string" ? token.trim() : "";
@@ -15,15 +20,12 @@ export async function completeGoogleSignup(token: string, formData: FormData) {
     redirect("/login?error=InvalidToken");
   }
 
-  // Loose, because a whole campus can share an address; it only stops one
-  // source from hammering the token lookup below.
   const ip = clientIpKey(await headers());
   const { success } = await limit(`setup_password_ip_${ip}`, { maxRequests: 30, window: "15m" });
   if (!success) {
     redirect(`/setup-password?${new URLSearchParams({ token: trimmedToken, error: "RateLimited" })}`);
   }
 
-  // Validate before claiming the token, so a typo doesn't burn it.
   const password = formData.get("password");
   if (typeof password !== "string" || passwordProblem(password)) {
     const error =
@@ -33,8 +35,6 @@ export async function completeGoogleSignup(token: string, formData: FormData) {
     redirect(`/setup-password?${new URLSearchParams({ token: trimmedToken, error })}`);
   }
 
-  // 1. Claim the pending Google data. Claiming deletes it, so a double-submit
-  // can't create two accounts.
   const pending = await claimPendingGoogleSignup(trimmedToken);
   if (!pending) {
     redirect("/login?error=TokenExpired");
@@ -42,29 +42,49 @@ export async function completeGoogleSignup(token: string, formData: FormData) {
 
   const db = (await getMongoClient()).db();
 
-  // 2. Someone may have registered this email while the token was pending.
-  const existingUser = await db.collection("users").findOne({ email: pending.email }, { projection: { _id: 1 } });
+  const existingUser = await db
+    .collection("users")
+    .findOne({ email: pending.email }, { projection: { _id: 1 } });
   if (existingUser) {
     redirect("/login?error=OAuthAccountNotLinked");
   }
 
   const hashedPassword = await bcrypt.hash(password, 10);
+  const inferred = inferIdentityFromEmailOrRoll({ email: pending.email });
+  const now = new Date();
+  const isOwner = isOwnerEmail(pending.email);
 
-  // 3. Create the user and link the Google account. If linking fails, remove
-  // the user again so no half-created account is left behind.
+  const userInsert: Record<string, unknown> = {
+    name: pending.name,
+    email: pending.email,
+    image: pending.image,
+    hashedPassword,
+    role: isOwner ? "owner" : "user",
+    verificationStatus: resolveInitialVerificationStatus(
+      inferred.memberRole,
+      inferred.verificationMethod,
+      isOwner
+    ),
+    verificationMethod: inferred.verificationMethod,
+    onboardingCompleted: inferred.verified,
+    emailVerified: now,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (inferred.verified) {
+    userInsert.memberRole = inferred.memberRole;
+    userInsert.rollNumber = inferred.rollNumber;
+    userInsert.joiningYear = inferred.joiningYear;
+    userInsert.graduationYear = inferred.graduationYear;
+    userInsert.branch = inferred.branch;
+    userInsert.degree = inferred.degree;
+  }
+
   let insertedId;
   try {
-    ({ insertedId } = await db.collection("users").insertOne({
-      name: pending.name,
-      email: pending.email,
-      image: pending.image,
-      hashedPassword,
-      emailVerified: new Date(), // They proved email ownership via Google
-      createdAt: new Date(),
-    }));
+    ({ insertedId } = await db.collection("users").insertOne(userInsert));
   } catch (error) {
-    // The unique index on users.email caught a registration that landed
-    // between the check above and this insert.
     if ((error as { code?: unknown }).code === 11000) {
       redirect("/login?error=OAuthAccountNotLinked");
     }
@@ -80,7 +100,12 @@ export async function completeGoogleSignup(token: string, formData: FormData) {
     });
   } catch (error) {
     await db.collection("users").deleteOne({ _id: insertedId });
-    console.error({ severity: "ERROR", event: "GOOGLE_SIGNUP_LINK_FAILED", email: pending.email, error });
+    console.error({
+      severity: "ERROR",
+      event: "GOOGLE_SIGNUP_LINK_FAILED",
+      email: pending.email,
+      error,
+    });
     redirect("/login?error=SignupUnavailable");
   }
 

@@ -1,13 +1,14 @@
-import NextAuth, { CredentialsSignin } from "next-auth"
-import Google from "next-auth/providers/google"
-import Credentials from "next-auth/providers/credentials"
-import { getMongoClient } from "@/lib/mongodb"
+import NextAuth, { CredentialsSignin } from "next-auth";
+import Google from "next-auth/providers/google";
+import Credentials from "next-auth/providers/credentials";
+import { getMongoClient } from "@/lib/mongodb";
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
 import { limit } from "@/lib/ratelimit";
-import { IIITL_EMAIL_DOMAIN, isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
+import { IIITL_EMAIL_DOMAIN, isAllowedMemberAccount, isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
 import { clientIpKey } from "@/lib/client-ip";
-import bcrypt from "bcryptjs"
-import { savePendingGoogleSignup } from "@/lib/pending-google-signup"
+import bcrypt from "bcryptjs";
+import { savePendingGoogleSignup } from "@/lib/pending-google-signup";
+import { isOwnerEmail, resolveEffectiveRole, type MemberRole, type SystemRole } from "@/lib/rbac";
 
 /** The `code` Auth.js reports when a password sign-in is refused for too many attempts. */
 export const RATE_LIMITED_CODE = "rate_limited";
@@ -65,24 +66,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       name: "Credentials",
       credentials: {
         email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" }
+        password: { label: "Password", type: "password" },
       },
       async authorize(credentials, request) {
         const email = normalizeEmail(credentials?.email);
         const password = credentials?.password;
-        if (
-          !isIiitlEmail(email) ||
-          typeof password !== "string" ||
-          !password ||
-          password.length > MAX_SIGNIN_PASSWORD_LENGTH
-        ) {
+        if (!email || typeof password !== "string" || !password || password.length > MAX_SIGNIN_PASSWORD_LENGTH) {
           return null;
         }
 
         // Limit password guessing. Lives here rather than in the server action
         // so direct POSTs to /api/auth/callback/credentials are covered too.
-        // Three buckets, each checked only if the one before allowed the
-        // attempt, so a blocked source costs one lookup and leaves one key.
         const ip = clientIpKey(request.headers);
 
         // 1. Per IP: one address trying many accounts.
@@ -99,12 +93,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new RateLimitedSignin();
         }
 
-        // 3. Per account, whatever the IP: guesses spread over many addresses
-        // still add up here. The price is that someone with several addresses
-        // can keep a member from signing in for as long as they keep it up
-        // (it takes 50 attempts an hour, and shows in the logs). Without this
-        // bucket the same person could guess without limit instead, which is
-        // worse. Raise the number if lockouts turn out to be the real problem.
+        // 3. Per account, whatever the IP.
         const accountLimit = await limit(`login_account_${email}`, { maxRequests: 50, window: "1h" });
         if (!accountLimit.success) {
           logRejectedSignIn("credentials_account_rate_limited", { email, ip });
@@ -112,7 +101,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         const db = (await getMongoClient()).db();
-        const user = await db.collection("users").findOne({ email });
+        const user = await db.collection("users").findOne({
+          $or: [{ email }, { additionalEmails: { $elemMatch: { email, verified: true } } }],
+        });
         const hashedPassword = typeof user?.hashedPassword === "string" ? user.hashedPassword : null;
 
         const isValid = await bcrypt.compare(password, hashedPassword ?? NO_ACCOUNT_HASH);
@@ -121,14 +112,33 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           logRejectedSignIn("credentials_unknown_user", { email });
           return null;
         }
+        // Only @iiitl.ac.in users or alumni explicitly linked via admin invite can sign in.
+        const primaryEmail = normalizeEmail(user.email);
+        if (!isAllowedMemberAccount(primaryEmail, user.alumnusId, user.verificationStatus)) {
+          logRejectedSignIn("wrong_domain", { email });
+          return null;
+        }
         if (!isValid) {
           logRejectedSignIn("credentials_bad_password", { email });
           return null;
         }
 
-        return { id: user._id.toString(), email: user.email, name: user.name };
-      }
-    })
+        const effectiveRole = resolveEffectiveRole(primaryEmail ?? email, user.role as string | undefined);
+        const memberRole =
+          user.memberRole === "student" || user.memberRole === "alumni" || user.memberRole === "faculty"
+            ? (user.memberRole as MemberRole)
+            : null;
+
+        return {
+          id: user._id.toString(),
+          email: primaryEmail ?? email,
+          name: typeof user.name === "string" ? user.name : null,
+          role: effectiveRole,
+          memberRole,
+          onboardingCompleted: Boolean(user.onboardingCompleted),
+        };
+      },
+    }),
   ],
   callbacks: {
     async signIn({ user, account, profile }) {
@@ -142,12 +152,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       const email = normalizeEmail(user.email || profile?.email);
 
-      if (!isIiitlEmail(email)) {
-        logRejectedSignIn("wrong_domain", { email, provider: account?.provider });
-        return false;
-      }
-
       if (account?.provider === "google") {
+        if (!isIiitlEmail(email)) {
+          logRejectedSignIn("wrong_domain", { email, provider: account.provider });
+          return false;
+        }
+
         const db = (await getMongoClient()).db();
         const existingUser = await db.collection("users").findOne({ email });
 
@@ -170,20 +180,48 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const linkedGoogleAccount = await db.collection("accounts").findOne({
           userId: existingUser._id,
           provider: "google",
-        })
+        });
 
         if (!linkedGoogleAccount) {
           logRejectedSignIn("google_not_linked", { email });
-          return "/login?error=OAuthAccountNotLinked"
+          return "/login?error=OAuthAccountNotLinked";
         }
+      }
+
+      if (account?.provider === "credentials") {
+        if (!email) return false;
+        // Credentials authorize() already checks domain / invited alumnus allowance.
+        return true;
+      }
+
+      if (!isIiitlEmail(email)) {
+        logRejectedSignIn("wrong_domain", { email, provider: account?.provider });
+        return false;
       }
 
       return true;
     },
-    // Expose the member's id on the session, for checks and audit logs.
+    jwt({ token, user }) {
+      if (user) {
+        const u = user as {
+          role?: SystemRole;
+          memberRole?: MemberRole | null;
+          onboardingCompleted?: boolean;
+          email?: string | null;
+        };
+        token.role = u.role ?? (isOwnerEmail(u.email) ? "owner" : "user");
+        token.memberRole = u.memberRole ?? null;
+        token.onboardingCompleted = Boolean(u.onboardingCompleted);
+      }
+      return token;
+    },
+    // Expose the member's id and role hints on the session.
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;
+      session.user.role = (token.role as SystemRole | undefined) ?? "user";
+      session.user.memberRole = (token.memberRole as MemberRole | null | undefined) ?? null;
+      session.user.onboardingCompleted = Boolean(token.onboardingCompleted);
       return session;
     },
   },
-})
+});

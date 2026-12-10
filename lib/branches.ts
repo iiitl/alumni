@@ -1,7 +1,9 @@
-/** The branches someone can register under. The form offers these and the server accepts only these. */
+/** The branches supported across registration and the alumni directory. */
 export const BRANCHES = [
   { value: "CSE", label: "CSE (Computer Science)" },
   { value: "IT", label: "IT (Information Technology)" },
+  { value: "CSAI", label: "CSAI (CS & Artificial Intelligence)" },
+  { value: "CSB", label: "CSB (CS & Business)" },
   { value: "ECE", label: "ECE (Electronics & Communication)" },
 ] as const;
 

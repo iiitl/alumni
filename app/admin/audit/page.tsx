@@ -8,109 +8,106 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Force Next.js to dynamically render this page on every request
 export const dynamic = "force-dynamic";
 
 export default async function AuditLogPage() {
-  // 1. Superadmin Authorization Check
-  // Only a signed-in member named in ADMIN_EMAILS gets past this point.
-  if (!(await getAdmin())) {
+  const admin = await getAdmin();
+  if (!admin) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="p-8 text-center bg-red-50 dark:bg-red-950/20 rounded-xl border border-red-200 dark:border-red-900">
-          <h1 className="text-2xl font-bold text-red-600 dark:text-red-400 mb-2">403 - Forbidden</h1>
-          <p className="text-red-800 dark:text-red-300">
-            You must be a superadmin to view the audit logs.
-          </p>
-        </div>
+      <div className="rounded-[4px] border border-accent/30 bg-accent/10 p-8 text-center">
+        <h1 className="font-serif text-2xl text-accent">403 - Forbidden</h1>
+        <p className="mt-2 text-sm text-muted">
+          You must be an administrator or owner to view the audit logs.
+        </p>
       </div>
     );
   }
 
-  // 2. Fetch Data
   await connectDB();
-  
-  // Fetch the latest 100 audit logs
-  const logs = await AuditLog.find({})
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
 
-  // 3. Render Table UI
+  const logs = await AuditLog.find({}).sort({ createdAt: -1 }).limit(100).lean();
+
   return (
-    <main className="p-8 max-w-[1400px] mx-auto">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-3xl font-bold">System Audit Logs</h1>
-        <span className="bg-red-100 text-red-800 text-xs font-semibold px-3 py-1 rounded border border-red-200 uppercase">
-          Superadmin Only
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+        <div>
+          <span className="font-mono text-[11px] font-semibold tracking-[1.1px] text-accent uppercase">
+            SECURITY LEDGER
+          </span>
+          <h1 className="mt-1 font-serif text-3xl font-normal text-foreground">
+            System Audit Logs
+          </h1>
+        </div>
+        <span className="rounded-[2px] border border-border bg-surface px-3 py-1 font-mono text-[11px] font-semibold text-foreground uppercase">
+          Showing latest {logs.length} entries
         </span>
       </div>
 
-      <div className="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm">
-        <table className="w-full text-sm text-left">
-          <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-900/50 dark:text-gray-400 border-b border-gray-200 dark:border-gray-800">
+      <div className="overflow-x-auto rounded-[4px] border border-border bg-background">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-border bg-surface font-mono text-[11px] font-semibold tracking-[0.55px] text-muted uppercase">
             <tr>
-              <th scope="col" className="px-4 py-4">Timestamp</th>
-              <th scope="col" className="px-4 py-4">Action</th>
-              <th scope="col" className="px-4 py-4">Actor ID</th>
-              <th scope="col" className="px-4 py-4">Target</th>
-              <th scope="col" className="px-4 py-4">Diff / Changes</th>
-              <th scope="col" className="px-4 py-4">IP & Device</th>
+              <th scope="col" className="px-4 py-3">Timestamp</th>
+              <th scope="col" className="px-4 py-3">Action</th>
+              <th scope="col" className="px-4 py-3">Actor (Session)</th>
+              <th scope="col" className="px-4 py-3">Target</th>
+              <th scope="col" className="px-4 py-3">Changes</th>
+              <th scope="col" className="px-4 py-3">IP &amp; Agent</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-border">
             {logs.map((log) => (
-              <tr 
-                key={log._id.toString()} 
-                className="bg-white border-b dark:bg-black/20 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900/50 transition-colors"
-              >
-                <td className="px-4 py-3 whitespace-nowrap text-gray-500 dark:text-gray-400">
+              <tr key={log._id.toString()} className="hover:bg-surface/40">
+                <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted">
                   {new Date(log.createdAt).toLocaleString()}
                 </td>
-                <td className="px-4 py-3 font-medium text-gray-900 dark:text-gray-100">
+                <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">
                   {log.action}
                 </td>
-                <td className="px-4 py-3 font-mono text-xs text-gray-500">
-                  {log.actorId?.toString() || 'System'}
+                <td className="px-4 py-3 text-xs">
+                  <div className="font-medium text-foreground">
+                    {log.actorEmail ?? log.actorId?.toString()}
+                  </div>
+                  <span className="inline-block rounded-[2px] border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-brand uppercase">
+                    {log.actorRole ?? "admin"}
+                  </span>
                 </td>
-                <td className="px-4 py-3">
-                  <div className="flex flex-col gap-1">
-                    <span className="w-fit bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 text-[10px] font-semibold px-2 py-0.5 rounded">
-                      {log.targetType}
-                    </span>
-                    <span className="font-mono text-xs text-gray-500">
-                      {log.targetId?.toString()}
-                    </span>
+                <td className="px-4 py-3 text-xs">
+                  <span className="rounded-[2px] bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground uppercase">
+                    {log.targetType}
+                  </span>
+                  <div className="mt-1 font-mono text-[11px] text-muted">
+                    {String(log.targetId)}
                   </div>
                 </td>
                 <td className="px-4 py-3">
                   {log.diff && Object.keys(log.diff).length > 0 ? (
-                    <pre className="text-[10px] bg-gray-50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 p-2 rounded max-w-xs overflow-x-auto whitespace-pre-wrap">
+                    <pre className="max-w-xs overflow-x-auto rounded-[2px] border border-border bg-surface p-2 font-mono text-[11px] whitespace-pre-wrap text-foreground">
                       {JSON.stringify(log.diff, null, 2)}
                     </pre>
                   ) : (
-                    <span className="text-gray-400 dark:text-gray-600 italic">No changes recorded</span>
+                    <span className="text-xs text-muted italic">None</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">
-                  <div className="font-mono mb-1">{log.ip}</div>
-                  <div className="truncate max-w-[200px]" title={log.userAgent}>
+                <td className="px-4 py-3 text-xs text-muted">
+                  <div className="font-mono">{log.ip}</div>
+                  <div className="max-w-[200px] truncate" title={log.userAgent}>
                     {log.userAgent}
                   </div>
                 </td>
               </tr>
             ))}
-            
+
             {logs.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-12 text-center text-gray-500">
-                  No audit logs found in the database.
+                <td colSpan={6} className="px-4 py-12 text-center text-sm text-muted">
+                  No audit logs recorded yet.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
-    </main>
+    </div>
   );
 }

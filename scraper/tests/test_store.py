@@ -55,7 +55,41 @@ def test_undo_attempt(store):
     assert store.queue.find_one({"_id": "a"})["attempts"] == 0
 
 
-def test_upsert_alumni_creates_pending_and_leaves_claimed_alone(store):
+def test_profile_with_iiitl_education_is_approved_and_keeps_following_linkedin(store):
+    scraped = {"name": "Aarav", "company": "Google", "iiitlEducationFound": True}
+    assert store.upsert_alumni("aarav", scraped, utcnow()) == "created"
+    doc = store.alumni.find_one({"linkedinSlug": "aarav"})
+    assert doc["verificationStatus"] == "approved" and doc["autoApprovedAt"]
+
+    # Approval does not freeze it: the next fetch still replaces the scraped fields.
+    assert store.upsert_alumni("aarav", {**scraped, "company": "Stripe", "skills": ["Go"]}, utcnow()) == "updated"
+    doc = store.alumni.find_one({"linkedinSlug": "aarav"})
+    assert (doc["verificationStatus"], doc["company"], doc["skills"]) == ("approved", "Stripe", ["Go"])
+
+
+@pytest.mark.parametrize("decision", ["rejected", "pending"])
+def test_an_admins_decision_on_an_approved_profile_survives_later_fetches(store, decision):
+    scraped = {"name": "Aarav", "company": "Google", "iiitlEducationFound": True}
+    store.upsert_alumni("aarav", scraped, utcnow())
+    store.alumni.update_one({"linkedinSlug": "aarav"}, {"$set": {"verificationStatus": decision}})
+    store.upsert_alumni("aarav", {**scraped, "company": "Stripe"}, utcnow())
+    doc = store.alumni.find_one({"linkedinSlug": "aarav"})
+    assert (doc["verificationStatus"], doc["company"]) == (decision, "Stripe")
+
+
+def test_pending_profile_is_approved_once_its_iiitl_education_is_found(store):
+    # Without the education entry it waits for an admin, however often it is fetched.
+    for _ in range(2):
+        store.upsert_alumni("aarav", {"name": "Aarav", "iiitlEducationFound": False}, utcnow())
+        doc = store.alumni.find_one({"linkedinSlug": "aarav"})
+        assert doc["verificationStatus"] == "pending" and "autoApprovedAt" not in doc
+
+    # Also covers profiles saved as pending before the scraper approved anything.
+    store.upsert_alumni("aarav", {"name": "Aarav", "iiitlEducationFound": True}, utcnow())
+    assert store.alumni.find_one({"linkedinSlug": "aarav"})["verificationStatus"] == "approved"
+
+
+def test_upsert_alumni_creates_pending_and_leaves_the_rest_of_a_claimed_profile_alone(store):
     now = utcnow()
     assert store.upsert_alumni("aarav", {"name": "Aarav", "company": "Google"}, now) == "created"
     doc = store.alumni.find_one({"linkedinSlug": "aarav"})
@@ -65,10 +99,86 @@ def test_upsert_alumni_creates_pending_and_leaves_claimed_alone(store):
     assert store.upsert_alumni("aarav", {"name": "Aarav", "company": "Stripe"}, now) == "updated"
     assert store.alumni.find_one({"linkedinSlug": "aarav"})["company"] == "Stripe"
 
-    store.alumni.update_one({"linkedinSlug": "aarav"}, {"$set": {"verificationStatus": "claimed", "company": "Own"}})
-    assert store.upsert_alumni("aarav", {"name": "Aarav", "company": "Scraped"}, now) == "claimed"
-    assert store.alumni.find_one({"linkedinSlug": "aarav"})["company"] == "Own"
+    store.alumni.update_one({"linkedinSlug": "aarav"}, {"$set": {"verificationStatus": "claimed", "name": "Own name"}})
+    scraped = {"name": "Scraped name", "about": "Scraped bio", "skills": ["Go"], "company": "Stripe"}
+    assert store.upsert_alumni("aarav", scraped, now) == "claimed"
+    doc = store.alumni.find_one({"linkedinSlug": "aarav"})
+    assert doc["name"] == "Own name" and "about" not in doc and "skills" not in doc
     assert store.alumni.count_documents({}) == 1
+
+
+def claim(store, slug="aarav", **user_fields):
+    """Marks the profile claimed and links a website account to it, as the site does."""
+    alumnus = store.alumni.find_one({"linkedinSlug": slug})
+    store.alumni.update_one({"_id": alumnus["_id"]}, {"$set": {"verificationStatus": "claimed"}})
+    store.users.insert_one({"email": f"{slug}@iiitl.ac.in", "alumnusId": alumnus["_id"], **user_fields})
+    return alumnus["_id"]
+
+
+def test_linkedin_change_is_tracked_only_when_the_value_changes(store):
+    first = dt.datetime(2026, 11, 1, 9, 0, tzinfo=dt.timezone.utc)
+    later = first + dt.timedelta(days=30)
+    store.upsert_alumni("aarav", {"name": "Aarav", "company": "Google", "city": "Pune"}, first)
+    store.upsert_alumni("aarav", {"name": "Aarav", "company": "Stripe", "city": "Pune"}, later)
+    doc = store.alumni.find_one({"linkedinSlug": "aarav"})
+    assert doc["linkedin"] == {"headline": None, "company": "Stripe", "city": "Pune"}
+    assert doc["linkedinChangedAt"]["company"] == later
+    assert doc["linkedinChangedAt"]["city"] == first
+
+
+def test_claimed_profile_keeps_the_members_edit_until_linkedin_changes_after_it(store):
+    day = dt.timedelta(days=1)
+    start = utcnow() - 10 * day
+    store.upsert_alumni("aarav", {"name": "Aarav", "role": "SDE", "company": "Google", "city": "Pune"}, start)
+    alumnus_id = claim(store, company="Own startup", city="Pune",
+                       profileEditedAt={"company": start + 2 * day})
+    store.alumni.update_one({"_id": alumnus_id}, {"$set": {"company": "Own startup"}})
+
+    # LinkedIn still says Google: the member's later edit stands, on the listing and on their account.
+    assert store.upsert_alumni(
+        "aarav", {"name": "Aarav", "role": "SDE", "company": "Google", "city": "Pune"}, start + 4 * day) == "claimed"
+    assert store.alumni.find_one({"_id": alumnus_id})["company"] == "Own startup"
+    assert store.users.find_one({"alumnusId": alumnus_id})["company"] == "Own startup"
+
+    # LinkedIn changes after the edit: it wins, and the role comes with the company.
+    store.upsert_alumni(
+        "aarav", {"name": "Aarav", "role": "Staff Engineer", "company": "Stripe", "city": "Pune"}, start + 6 * day)
+    doc = store.alumni.find_one({"_id": alumnus_id})
+    assert (doc["company"], doc["role"]) == ("Stripe", "Staff Engineer")
+    assert store.users.find_one({"alumnusId": alumnus_id})["company"] == "Stripe"
+
+
+def test_claimed_profile_takes_linkedin_for_fields_the_member_never_edited(store):
+    start = utcnow() - dt.timedelta(days=5)
+    store.upsert_alumni("aarav", {"name": "Aarav", "headline": "SDE at Google", "city": "Pune"}, start)
+    alumnus_id = claim(store, headline="SDE at Google", city="Pune")
+    store.upsert_alumni("aarav", {"name": "Aarav", "headline": "Staff at Stripe", "city": "Bengaluru"}, utcnow())
+    doc = store.alumni.find_one({"_id": alumnus_id})
+    assert (doc["headline"], doc["city"]) == ("Staff at Stripe", "Bengaluru")
+    user = store.users.find_one({"alumnusId": alumnus_id})
+    assert (user["headline"], user["city"]) == ("Staff at Stripe", "Bengaluru")
+
+
+def test_claimed_profile_keeps_the_members_value_when_linkedin_has_none(store):
+    start = utcnow() - dt.timedelta(days=5)
+    store.upsert_alumni("aarav", {"name": "Aarav", "company": "Google", "city": "Pune"}, start)
+    alumnus_id = claim(store, company="Google", city="Pune")
+    store.upsert_alumni("aarav", {"name": "Aarav", "company": None, "city": ""}, utcnow())
+    doc = store.alumni.find_one({"_id": alumnus_id})
+    assert (doc["company"], doc["city"]) == ("Google", "Pune")
+    assert store.users.find_one({"alumnusId": alumnus_id})["company"] == "Google"
+
+
+def test_claimed_profile_never_lists_a_field_the_member_hides(store):
+    start = utcnow() - dt.timedelta(days=5)
+    store.upsert_alumni("aarav", {"name": "Aarav", "company": "Google", "city": "Pune"}, start)
+    alumnus_id = claim(store, company="Google", city="Pune", privacy={"showCompany": False, "showCity": True})
+    store.alumni.update_one({"_id": alumnus_id}, {"$set": {"company": None}})
+    store.upsert_alumni("aarav", {"name": "Aarav", "company": "Stripe", "city": "Bengaluru"}, utcnow())
+    doc = store.alumni.find_one({"_id": alumnus_id})
+    assert doc["company"] is None and doc["city"] == "Bengaluru"
+    # Their own account still gets the newer value, for when they show it again.
+    assert store.users.find_one({"alumnusId": alumnus_id})["company"] == "Stripe"
 
 
 def test_lock_is_exclusive_until_released_or_expired(store):

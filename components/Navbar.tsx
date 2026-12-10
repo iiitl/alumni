@@ -4,14 +4,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOutUser } from "@/app/login/actions";
+import type { MemberRole, SystemRole } from "@/lib/rbac";
 
 const navLinks: { href: string; label: string }[] = [
   { href: "/directory", label: "Directory" },
   { href: "/events", label: "Events" },
-  { href: "/jobs", label: "Jobs" },
-  { href: "/news", label: "News" },
+  { href: "/mentorship", label: "Mentorship" },
+  { href: "/gallery", label: "Gallery" },
   { href: "/giving", label: "Give Back" },
-  { href: "/about", label: "About" },
 ];
 
 /** "Aarav Mehta" → "AM"; falls back to the email's first letter. */
@@ -25,15 +25,21 @@ function initialsOf(name?: string | null, email?: string | null): string {
 }
 
 /** The signed-in member, as the root layout reads it from the session. */
-export type NavUser = { name: string | null; email: string | null };
+export type NavUser = {
+  name: string | null;
+  email: string | null;
+  role?: SystemRole;
+  memberRole?: MemberRole | null;
+};
 
 export function Navbar({ user }: { user: NavUser | null }) {
   const pathname = usePathname();
+  const isAdminOrOwner = user?.role === "admin" || user?.role === "owner";
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background-95 backdrop-blur-[4px]">
-      <div className="mx-auto flex h-[64px] max-w-[1280px] items-center justify-between px-6 lg:px-[48px]">
-        <Link href="/" className="flex items-center gap-[12px]">
+      <div className="mx-auto flex h-[64px] max-w-[1280px] items-center justify-between gap-4 px-6 lg:px-[48px]">
+        <Link href="/" className="flex shrink-0 items-center gap-[12px]">
           <Image
             src="/IIITL_LOGO.svg"
             alt="IIIT Lucknow Alumni Network Logo"
@@ -52,7 +58,7 @@ export function Navbar({ user }: { user: NavUser | null }) {
           </div>
         </Link>
 
-        <nav className="hidden h-full items-center gap-[32px] lg:flex">
+        <nav className="hidden h-full items-center gap-[20px] xl:flex">
           {navLinks.map((l) => {
             const isActive =
               pathname === l.href || pathname.startsWith(`${l.href}/`);
@@ -73,25 +79,55 @@ export function Navbar({ user }: { user: NavUser | null }) {
         </nav>
 
         {user ? (
-          <div className="flex items-center gap-[16px]">
+          <div className="flex items-center gap-[14px]">
+            <Link
+              href="/dashboard"
+              className={`text-[13px] font-medium transition-colors ${
+                pathname.startsWith("/dashboard")
+                  ? "text-accent"
+                  : "text-foreground hover:text-accent"
+              }`}
+            >
+              Dashboard
+            </Link>
+            <Link
+              href="/messages"
+              className={`hidden text-[13px] font-medium transition-colors sm:inline-flex ${
+                pathname.startsWith("/messages")
+                  ? "text-accent"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              Messages
+            </Link>
+            {isAdminOrOwner && (
+              <Link
+                href="/admin"
+                className={`rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase transition-colors ${
+                  pathname.startsWith("/admin")
+                    ? "border-accent bg-accent text-white"
+                    : "border-accent/40 bg-accent/10 text-accent hover:bg-accent/20"
+                }`}
+              >
+                {user.role === "owner" ? "Owner" : "Admin"}
+              </Link>
+            )}
             <form action={signOutUser}>
               <button
                 type="submit"
-                className="inline-flex cursor-pointer text-[14px] font-medium leading-[18.2px] tracking-[0.14px] text-muted transition-colors hover:text-foreground"
+                className="inline-flex cursor-pointer text-[13px] font-medium text-muted transition-colors hover:text-foreground"
               >
                 Sign out
               </button>
             </form>
-            <div className="hidden border-l border-border pl-[9px] sm:flex">
-              <span
-                role="img"
-                title={user.name ?? user.email ?? undefined}
-                aria-label={`Signed in as ${user.name ?? user.email ?? "member"}`}
-                className="flex size-[32px] items-center justify-center rounded-[12px] border border-border bg-surface text-[12px] font-semibold tracking-[0.55px] text-foreground"
-              >
-                {initialsOf(user.name, user.email)}
-              </span>
-            </div>
+            <Link
+              href="/profile"
+              title={user.name ?? user.email ?? "Profile"}
+              aria-label={`Profile for ${user.name ?? user.email ?? "member"}`}
+              className="hidden size-[32px] items-center justify-center rounded-[12px] border border-border bg-surface text-[12px] font-semibold tracking-[0.55px] text-foreground transition-colors hover:border-foreground sm:flex"
+            >
+              {initialsOf(user.name, user.email)}
+            </Link>
           </div>
         ) : (
           <div className="flex items-center gap-[16px]">

@@ -9,6 +9,9 @@ Collections:
                       apart so it never replaces a usable snapshot
   scraper_state       run lock, daily counters and rate-limit cooldown
   alumni              the parsed profiles the website reads
+  users               the website's accounts. Only touched for a claimed profile:
+                      read for the member's last edits and privacy, written when
+                      LinkedIn's newer value replaces theirs (see upsert_alumni)
 """
 
 from __future__ import annotations
@@ -25,10 +28,20 @@ from alumni_scraper.sources import SourceRow, degree_of, profile_url
 QUEUED, DONE, FAILED, NOT_FOUND = "queued", "done", "failed", "not_found"
 LOCK_ID = "run-lock"
 RETRY_AFTER = dt.timedelta(hours=6)  # a failed profile waits this long before another try
+# Fields a member can also edit on the website. On a claimed profile the newer
+# one wins: LinkedIn's value replaces theirs only when it changed after their edit.
+MEMBER_FIELDS = ("headline", "company", "city")
 
 
 def utcnow() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
+
+
+def _aware(value: Optional[dt.datetime]) -> Optional[dt.datetime]:
+    """Dates read back from MongoDB can come without a timezone; they are UTC."""
+    if isinstance(value, dt.datetime) and value.tzinfo is None:
+        return value.replace(tzinfo=dt.timezone.utc)
+    return value
 
 
 def _chunks(items: List[Any], size: int) -> Iterator[List[Any]]:
@@ -52,6 +65,7 @@ class Store:
         self.rejected = db["rejected_captures"]
         self.state = db["scraper_state"]
         self.alumni = db["alumni"]
+        self.users = db["users"]
         # A PhotoStore when R2 is configured (see photos.py).
         self.photos = None
 
@@ -225,30 +239,97 @@ class Store:
         return iter(self.snapshots.find(query))
 
     def upsert_alumni(self, slug: str, profile: Dict[str, Any], fetched_at: dt.datetime) -> str:
-        """Writes a parsed profile. Profiles an alumnus has claimed are theirs: only the fetch time changes."""
-        existing = self.alumni.find_one({"linkedinSlug": slug}, {"verificationStatus": 1})
+        """Writes a parsed profile.
+
+        A profile with an IIITL education entry is approved here, so the website
+        lists it without waiting for an admin; one without stays pending for an
+        admin to check. Every fetch replaces the scraped fields of a pending,
+        approved or rejected profile, so the website shows LinkedIn's latest.
+
+        A claimed profile belongs to the alumnus. On it only the fields they can
+        also edit on the website (MEMBER_FIELDS) follow LinkedIn, and only where
+        LinkedIn's value changed after their last edit; the rest is left alone.
+        """
+        existing = self.alumni.find_one(
+            {"linkedinSlug": slug},
+            {"verificationStatus": 1, "autoApprovedAt": 1, "linkedin": 1, "linkedinChangedAt": 1, "company": 1})
+        seen, changed_at = self._linkedin_seen(existing, profile, fetched_at)
+        tracking = {"linkedin": seen, "linkedinChangedAt": changed_at, "linkedinFetchedAt": fetched_at}
         if existing and existing.get("verificationStatus") == "claimed":
-            self.alumni.update_one({"_id": existing["_id"]}, {"$set": {"linkedinFetchedAt": fetched_at}})
+            self._refresh_claimed(existing, profile, seen, changed_at, tracking)
             return "claimed"
         now = utcnow()
-        self.alumni.update_one(
-            {"linkedinSlug": slug},
-            {
-                "$set": {
-                    **profile,
-                    "linkedinSlug": slug,
-                    "linkedinUrl": profile_url(slug),
-                    "linkedinFetchedAt": fetched_at,
-                    "source": "linkedin",
-                    "updatedAt": now,
-                },
-                # Nothing from the scraper goes live on its own: an admin approves it
-                # (or the alumnus claims it) first.
-                "$setOnInsert": {"verificationStatus": "pending", "createdAt": now},
-            },
-            upsert=True,
-        )
+        fields = {
+            **profile,
+            **tracking,
+            "linkedinSlug": slug,
+            "linkedinUrl": profile_url(slug),
+            "source": "linkedin",
+            "updatedAt": now,
+        }
+        on_insert = {"createdAt": now}
+        if self._approves(existing, profile):
+            fields.update(verificationStatus="approved", autoApprovedAt=now)
+        else:
+            on_insert["verificationStatus"] = "pending"
+        self.alumni.update_one({"linkedinSlug": slug}, {"$set": fields, "$setOnInsert": on_insert}, upsert=True)
         return "updated" if existing else "created"
+
+    @staticmethod
+    def _approves(existing: Optional[Dict[str, Any]], profile: Dict[str, Any]) -> bool:
+        """Whether this fetch makes the profile public.
+
+        The scraper approves a profile once, and only while nobody else has decided:
+        `autoApprovedAt` marks that it did, so a profile an admin rejected or sent
+        back to pending afterwards stays that way on later fetches.
+        """
+        if not profile.get("iiitlEducationFound"):
+            return False  # may be the wrong person: an admin checks it first
+        if existing is None:
+            return True
+        return existing.get("verificationStatus") == "pending" and not existing.get("autoApprovedAt")
+
+    @staticmethod
+    def _linkedin_seen(existing: Optional[Dict[str, Any]], profile: Dict[str, Any], fetched_at: dt.datetime):
+        """LinkedIn's latest value of each member-editable field, and when that value was first seen.
+
+        A fetch that finds the same value again does not count as a change, so it
+        cannot undo an edit the member made in between.
+        """
+        seen = dict((existing or {}).get("linkedin") or {})
+        changed_at = dict((existing or {}).get("linkedinChangedAt") or {})
+        for field in MEMBER_FIELDS:
+            value = profile.get(field) or None
+            if field not in changed_at or seen.get(field) != value:
+                changed_at[field] = fetched_at
+            seen[field] = value
+        return seen, changed_at
+
+    def _refresh_claimed(self, existing: Dict[str, Any], profile: Dict[str, Any], seen: Dict[str, Any],
+                         changed_at: Dict[str, dt.datetime], tracking: Dict[str, Any]) -> None:
+        """Applies LinkedIn's newer values to a claimed profile and to the member's own account."""
+        member = self.users.find_one({"alumnusId": existing["_id"]}, {"privacy": 1, "profileEditedAt": 1}) or {}
+        edited_at = member.get("profileEditedAt") or {}
+        privacy = member.get("privacy") or {}
+        hidden = {"company": privacy.get("showCompany") is False, "city": privacy.get("showCity") is False}
+
+        listing, own = dict(tracking), {}
+        for field in MEMBER_FIELDS:
+            value, last_edit = seen[field], _aware(edited_at.get(field))
+            if not value or (last_edit and last_edit >= _aware(changed_at[field])):
+                continue  # LinkedIn has nothing for it, or the member's edit is the newer one
+            own[field] = value
+            if not hidden.get(field):  # a hidden field stays out of the public listing
+                listing[field] = value
+
+        # The role goes with the company: it follows LinkedIn while the company shown is LinkedIn's.
+        same_company = bool(seen["company"]) and (existing.get("company") or "").casefold() == seen["company"].casefold()
+        if profile.get("role") and ("company" in own or same_company):
+            listing["role"] = profile["role"]
+
+        self.alumni.update_one({"_id": existing["_id"]}, {"$set": listing})
+        if own and member:
+            self.users.update_one({"_id": member["_id"]}, {"$set": own})
 
     # ---- run state ---------------------------------------------------------
 

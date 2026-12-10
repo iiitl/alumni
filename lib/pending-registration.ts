@@ -1,6 +1,9 @@
 import { randomUUID } from "crypto";
+import { getMongoClient } from "@/lib/mongodb";
 import { redis as redisClient } from "@/lib/redis";
 import { isIiitlEmail, isSignupToken, normalizeEmail } from "@/lib/auth-utils";
+import { isOwnerEmail } from "@/lib/roles";
+import type { MemberRole, VerificationMethod } from "@/lib/iiitl-identity";
 
 /**
  * Someone who filled in the registration form and hasn't confirmed their email
@@ -10,8 +13,16 @@ import { isIiitlEmail, isSignupToken, normalizeEmail } from "@/lib/auth-utils";
 export type PendingRegistration = {
   email: string;
   name: string;
-  branch: string;
-  graduationYear: number;
+  branch: string | null;
+  degree: string | null;
+  graduationYear: number | null;
+  joiningYear: number | null;
+  rollNumber: string | null;
+  memberRole: MemberRole;
+  department: string | null;
+  designation: string | null;
+  verificationStatus: "verified" | "pending" | "unverified";
+  verificationMethod: VerificationMethod;
   hashedPassword: string;
 };
 
@@ -38,18 +49,53 @@ function parse(raw: unknown): PendingRegistration | null {
   }
   if (!data || typeof data !== "object") return null;
 
-  const { email, name, branch, graduationYear, hashedPassword } = data as Record<string, unknown>;
-  const normalized = normalizeEmail(email);
+  const record = data as Record<string, unknown>;
+  const normalized = normalizeEmail(record.email);
   if (
     !isIiitlEmail(normalized) ||
-    typeof name !== "string" ||
-    typeof branch !== "string" ||
-    typeof graduationYear !== "number" ||
-    typeof hashedPassword !== "string"
+    typeof record.name !== "string" ||
+    typeof record.hashedPassword !== "string"
   ) {
     return null;
   }
-  return { email: normalized, name, branch, graduationYear, hashedPassword };
+
+  const memberRole: MemberRole =
+    record.memberRole === "student" ||
+    record.memberRole === "alumni" ||
+    record.memberRole === "faculty"
+      ? record.memberRole
+      : "alumni";
+
+  const verificationStatus =
+    record.verificationStatus === "verified" ||
+    record.verificationStatus === "pending" ||
+    record.verificationStatus === "unverified"
+      ? record.verificationStatus
+      : "unverified";
+
+  const verificationMethod: VerificationMethod =
+    record.verificationMethod === "email_roll" ||
+    record.verificationMethod === "roll_number" ||
+    record.verificationMethod === "admin_manual" ||
+    record.verificationMethod === "none"
+      ? record.verificationMethod
+      : "none";
+
+  return {
+    email: normalized,
+    name: record.name,
+    branch: typeof record.branch === "string" ? record.branch : null,
+    degree: typeof record.degree === "string" ? record.degree : null,
+    graduationYear: typeof record.graduationYear === "number" ? record.graduationYear : null,
+    joiningYear: typeof record.joiningYear === "number" ? record.joiningYear : null,
+    rollNumber: typeof record.rollNumber === "string" ? record.rollNumber : null,
+    memberRole,
+    department: typeof record.department === "string" ? record.department : null,
+    designation: typeof record.designation === "string" ? record.designation : null,
+    verificationStatus,
+    verificationMethod,
+    hashedPassword: record.hashedPassword,
+  };
 }
 
 /** Stores the registration for 24 hours and returns the token for its verification link. */
@@ -77,5 +123,44 @@ export async function claimPendingRegistration(token: string): Promise<PendingRe
 
 /** Drops a pending registration, e.g. when its verification email couldn't be sent. */
 export async function discardPendingRegistration(token: string): Promise<void> {
+  if (!isSignupToken(token)) return;
   await redis().del(keyFor(token));
+}
+
+/**
+ * Inserts a verified member record into `users` from a confirmed
+ * registration payload. Returns `true` if a new document was inserted.
+ */
+export async function insertRegisteredUser(pending: PendingRegistration): Promise<boolean> {
+  const db = (await getMongoClient()).db();
+  const now = new Date();
+  const userDoc: Record<string, unknown> = {
+    email: pending.email,
+    name: pending.name,
+    hashedPassword: pending.hashedPassword,
+    role: isOwnerEmail(pending.email) ? "owner" : "user",
+    memberRole: pending.memberRole,
+    branch: pending.branch,
+    degree: pending.degree,
+    graduationYear: pending.graduationYear,
+    joiningYear: pending.joiningYear,
+    department: pending.department,
+    designation: pending.designation,
+    verificationStatus: pending.verificationStatus,
+    verificationMethod: pending.verificationMethod,
+    onboardingCompleted: true,
+    emailVerified: now,
+    createdAt: now,
+    updatedAt: now,
+  };
+  if (pending.rollNumber) {
+    userDoc.rollNumber = pending.rollNumber;
+  }
+
+  const result = await db.collection("users").updateOne(
+    { email: pending.email },
+    { $setOnInsert: userDoc },
+    { upsert: true }
+  );
+  return result.upsertedCount > 0;
 }

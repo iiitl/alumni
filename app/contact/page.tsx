@@ -7,7 +7,6 @@ export default function ContactPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Get in touch"
         title="Get in touch"
         description="Questions, feedback, or want to help run this? Drop us a note."
       />

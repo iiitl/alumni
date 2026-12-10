@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from "crypto";
-import { getMongoClient } from "@/lib/mongodb";
+import { randomUUID } from "crypto";
+import { getPendingTokenCollection, hashOpaqueToken } from "@/lib/mongo-token-store";
 import { isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
 
 /**
@@ -16,38 +16,15 @@ export type PendingGoogleSignup = {
 const COLLECTION = "pending_google_signups";
 const LIFETIME_MS = 60 * 60 * 1000;
 
-/** Only a hash of the token is stored, so a database dump can't finish a signup. */
-function hashToken(token: string) {
-  return createHash("sha256").update(token).digest("hex");
-}
-
-let indexesReady: Promise<unknown> | null = null;
-
-async function pendingSignups() {
-  const db = (await getMongoClient()).db();
-  const collection = db.collection(COLLECTION);
-  // MongoDB deletes expired entries itself; claims also check the expiry,
-  // since that cleanup only runs about once a minute. Without the expiry
-  // index, unclaimed profiles would never be deleted, so nothing is stored.
-  indexesReady ??= Promise.all([
-    collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-    collection.createIndex({ tokenHash: 1 }, { unique: true }),
-  ]).catch((error) => {
-    indexesReady = null;
-    throw error;
-  });
-  await indexesReady;
-  return collection;
-}
-
 /** Stores the Google profile for an hour and returns the token for /setup-password. */
 export async function savePendingGoogleSignup(
   signup: PendingGoogleSignup
 ): Promise<string> {
   const token = randomUUID();
   const now = new Date();
-  await (await pendingSignups()).insertOne({
-    tokenHash: hashToken(token),
+  const collection = await getPendingTokenCollection(COLLECTION);
+  await collection.insertOne({
+    tokenHash: hashOpaqueToken(token),
     ...signup,
     createdAt: now,
     expiresAt: new Date(now.getTime() + LIFETIME_MS),
@@ -62,8 +39,9 @@ export async function savePendingGoogleSignup(
 export async function claimPendingGoogleSignup(
   token: string
 ): Promise<PendingGoogleSignup | null> {
-  const doc = await (await pendingSignups()).findOneAndDelete({
-    tokenHash: hashToken(token),
+  const collection = await getPendingTokenCollection(COLLECTION);
+  const doc = await collection.findOneAndDelete({
+    tokenHash: hashOpaqueToken(token),
     expiresAt: { $gt: new Date() },
   });
   if (!doc) return null;

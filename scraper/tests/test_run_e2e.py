@@ -228,7 +228,7 @@ def test_fetches_parses_and_stores_profiles(settings, server):
     assert doc["about"] == "I build search systems."
     assert (doc["city"], doc["batch"], doc["branch"]) == ("Bengaluru", 2021, "IT")
     assert (doc["role"], doc["company"]) == ("Software Engineer II", "Google")
-    assert doc["verificationStatus"] == "pending"
+    assert doc["verificationStatus"] == "approved"  # it has an IIITL education entry
     # The "Show all" page replaced the shorter list from the main page.
     assert [(e["title"], e["company"]) for e in doc["experience"]] == [
         ("Software Engineer II", "Google"), ("Software Engineer", "Google"), ("SDE Intern", "Flipkart")]
