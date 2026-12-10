@@ -12,7 +12,6 @@ const navLinks: { href: string; label: string }[] = [
   { href: "/mentorship", label: "Mentorship" },
   { href: "/gallery", label: "Gallery" },
   { href: "/giving", label: "Give Back" },
-  { href: "/about", label: "About" },
 ];
 
 /** "Aarav Mehta" → "AM"; falls back to the email's first letter. */
