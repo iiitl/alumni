@@ -27,7 +27,7 @@ export type SharedStore = {
   succeeded?(): void;
 };
 
-/** About 2.5% of a 30 MB instance, and under Upstash's 1 MB limit per request. */
+/** Under 0.3% of Upstash's free 256 MB, and under its 1 MB limit per request. */
 const DEFAULT_MAX_STORED_BYTES = 768 * 1024;
 
 /** A Redis call slower than this is given up on and the value is loaded directly. */

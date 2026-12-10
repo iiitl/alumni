@@ -6,7 +6,7 @@
 //
 // Reads UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN from the
 // environment, or from .env.local or .env. REDIS_BUDGET_MB is the instance's
-// size limit, 30 by default.
+// size limit, 256 by default (Upstash's free tier).
 
 for (const file of [".env.local", ".env"]) {
   try {
@@ -24,7 +24,7 @@ if (!url || !token) {
 }
 
 const purgeAnalytics = process.argv.includes("--purge-analytics");
-const budgetMb = Number(process.env.REDIS_BUDGET_MB) > 0 ? Number(process.env.REDIS_BUDGET_MB) : 30;
+const budgetMb = Number(process.env.REDIS_BUDGET_MB) > 0 ? Number(process.env.REDIS_BUDGET_MB) : 256;
 
 // First match wins. Keep in step with the table in lib/redis.ts.
 const KINDS = [
