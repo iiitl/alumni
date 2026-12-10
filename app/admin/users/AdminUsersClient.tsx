@@ -401,58 +401,78 @@ export default function AdminUsersClient({
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {(u.verificationStatus !== "verified" || Boolean(u.pendingClaim)) && (
-                        <button
-                          type="button"
-                          disabled={busyId === u.id}
-                          onClick={() =>
-                            handlePatch(
-                              u.id,
-                              { verificationStatus: "verified" },
-                              u.pendingClaim
-                                ? `Approved directory claim & verified ${u.email}.`
-                                : `Verified ${u.email}.`
-                            )
-                          }
-                          className="cursor-pointer rounded-[2px] bg-brand px-2.5 py-1 font-mono text-[11px] text-white hover:bg-brand-700 disabled:opacity-50"
-                        >
-                          {u.pendingClaim ? "Approve Claim & Verify" : "Verify"}
-                        </button>
-                      )}
-                      {u.verificationStatus !== "rejected" && u.role !== "owner" && (
-                        <button
-                          type="button"
-                          disabled={busyId === u.id}
-                          onClick={() =>
-                            handlePatch(
-                              u.id,
-                              { verificationStatus: "rejected" },
-                              `Marked ${u.email} as rejected.`
-                            )
-                          }
-                          className="cursor-pointer rounded-[2px] border border-border px-2.5 py-1 font-mono text-[11px] text-muted hover:text-foreground disabled:opacity-50"
-                        >
-                          Reject
-                        </button>
-                      )}
-                      {isOwner && u.role === "user" && (
-                        <button
-                          type="button"
-                          disabled={busyId === u.id}
-                          onClick={() =>
-                            handlePatch(
-                              u.id,
-                              { role: "admin" },
-                              `Promoted ${u.email} to admin.`
-                            )
-                          }
-                          className="cursor-pointer rounded-[2px] border border-accent/40 px-2.5 py-1 font-mono text-[11px] text-accent hover:bg-accent/10 disabled:opacity-50"
-                        >
-                          Make Admin
-                        </button>
-                      )}
-                    </div>
+                    {!( !isOwner && (u.role === "admin" || u.role === "owner") ) && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(u.verificationStatus !== "verified" || Boolean(u.pendingClaim)) && (
+                          <button
+                            type="button"
+                            disabled={busyId === u.id}
+                            onClick={() =>
+                              handlePatch(
+                                u.id,
+                                { verificationStatus: "verified" },
+                                u.pendingClaim
+                                  ? `Approved directory claim & verified ${u.email}.`
+                                  : `Verified ${u.email}.`
+                              )
+                            }
+                            className="cursor-pointer rounded-[2px] bg-brand px-2.5 py-1 font-mono text-[11px] text-white hover:bg-brand-700 disabled:opacity-50"
+                          >
+                            {u.pendingClaim ? "Approve Claim & Verify" : "Verify"}
+                          </button>
+                        )}
+                        {u.pendingClaim ? (
+                          <button
+                            type="button"
+                            disabled={busyId === u.id}
+                            onClick={() =>
+                              handlePatch(
+                                u.id,
+                                { rejectClaim: true },
+                                `Rejected directory claim for ${u.email}.`
+                              )
+                            }
+                            className="cursor-pointer rounded-[2px] border border-border px-2.5 py-1 font-mono text-[11px] text-muted hover:text-foreground disabled:opacity-50"
+                          >
+                            Reject Claim
+                          </button>
+                        ) : (
+                          u.verificationStatus !== "rejected" &&
+                          u.role !== "owner" && (
+                            <button
+                              type="button"
+                              disabled={busyId === u.id}
+                              onClick={() =>
+                                handlePatch(
+                                  u.id,
+                                  { verificationStatus: "rejected" },
+                                  `Marked ${u.email} as rejected.`
+                                )
+                              }
+                              className="cursor-pointer rounded-[2px] border border-border px-2.5 py-1 font-mono text-[11px] text-muted hover:text-foreground disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          )
+                        )}
+                        {isOwner && u.role === "user" && (
+                          <button
+                            type="button"
+                            disabled={busyId === u.id}
+                            onClick={() =>
+                              handlePatch(
+                                u.id,
+                                { role: "admin" },
+                                `Promoted ${u.email} to admin.`
+                              )
+                            }
+                            className="cursor-pointer rounded-[2px] border border-accent/40 px-2.5 py-1 font-mono text-[11px] text-accent hover:bg-accent/10 disabled:opacity-50"
+                          >
+                            Make Admin
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requeueStaleScrapeEntries } from "@/app/api/admin/alumni/requeue-stale/route";
+import { requeueStaleScrapeEntries } from "@/lib/scrape-queue";
 
 /**
  * Scheduled refresh endpoint for Phase 2 ("Old profiles are refreshed on a schedule").

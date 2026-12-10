@@ -14,6 +14,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   SignupUnavailable: "Sign-up is temporarily unavailable. Please try again later.",
   TokenExpired: "That link has expired. Please start again.",
   InvalidToken: "That link is invalid. Please start again.",
+  AccountAlreadyExists:
+    "An account with that email already exists. Sign in and claim your profile at /claim.",
 };
 
 const SUCCESS_MESSAGES: Record<string, string> = {

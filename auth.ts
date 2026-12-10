@@ -4,7 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import { getMongoClient } from "@/lib/mongodb";
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
 import { limit } from "@/lib/ratelimit";
-import { IIITL_EMAIL_DOMAIN, isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
+import { IIITL_EMAIL_DOMAIN, isAllowedMemberAccount, isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
 import { clientIpKey } from "@/lib/client-ip";
 import bcrypt from "bcryptjs";
 import { savePendingGoogleSignup } from "@/lib/pending-google-signup";
@@ -114,9 +114,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
         // Only @iiitl.ac.in users or alumni explicitly linked via admin invite can sign in.
         const primaryEmail = normalizeEmail(user.email);
-        const isAllowedEmail =
-          isIiitlEmail(primaryEmail) || Boolean(user.alumnusId && user.verificationStatus === "verified");
-        if (!isAllowedEmail) {
+        if (!isAllowedMemberAccount(primaryEmail, user.alumnusId, user.verificationStatus)) {
           logRejectedSignIn("wrong_domain", { email });
           return null;
         }

@@ -58,6 +58,23 @@ export function passwordProblem(password: string): string | null {
 /** The shape of the one-time tokens in sign-up links (`crypto.randomUUID()`). */
 const SIGNUP_TOKEN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
+/**
+ * Checks whether an account is permitted to hold an active session:
+ * either a primary `@iiitl.ac.in` address, or a verified alumnus linked
+ * via an admin-issued directory invitation (`alumnusId` + `verified`).
+ */
+export function isAllowedMemberAccount(
+  primaryEmail: unknown,
+  alumnusId: unknown,
+  verificationStatus: unknown
+): boolean {
+  const normalized = normalizeEmail(primaryEmail);
+  return (
+    isIiitlEmail(normalized) ||
+    Boolean(alumnusId && verificationStatus === "verified")
+  );
+}
+
 /** Narrows an untrusted value to a sign-up token, before it is used in a lookup. */
 export function isSignupToken(value: unknown): value is string {
   return typeof value === "string" && SIGNUP_TOKEN.test(value);

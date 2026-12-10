@@ -1,6 +1,7 @@
+import { Types } from "mongoose";
 import { auth } from "@/auth";
 import { connectDB } from "@/lib/db";
-import { isIiitlEmail, normalizeEmail } from "@/lib/auth-utils";
+import { isAllowedMemberAccount, normalizeEmail } from "@/lib/auth-utils";
 import User, { type IUser, type UserVerificationStatus } from "@/models/User";
 import {
   getOwnerEmail,
@@ -93,18 +94,22 @@ function toSessionUserRecord(doc: IUser): SessionUserRecord {
 }
 
 /**
- * Fetches the live signed-in user from MongoDB using the verified session cookie.
+ * Fetches the live signed-in user from MongoDB by session user ID.
+ * Allows both `@iiitl.ac.in` members and verified alumni linked via admin invite.
  * Returns `null` when unauthenticated or when the account no longer exists.
  */
 export async function getCurrentUser(): Promise<SessionUserRecord | null> {
   const session = await auth();
   const id = session?.user?.id;
-  const email = normalizeEmail(session?.user?.email);
-  if (typeof id !== "string" || !id || !isIiitlEmail(email)) return null;
+  if (typeof id !== "string" || !Types.ObjectId.isValid(id)) return null;
 
   await connectDB();
-  const user = await User.findOne({ email }).lean<IUser | null>();
+  const user = await User.findById(id).lean<IUser | null>();
   if (!user) return null;
+
+  if (!isAllowedMemberAccount(user.email, user.alumnusId, user.verificationStatus)) {
+    return null;
+  }
 
   return toSessionUserRecord(user);
 }

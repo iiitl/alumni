@@ -1,18 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdmin } from "@/lib/admin";
-import { getMongoClient } from "@/lib/mongodb";
+import { requeueStaleScrapeEntries } from "@/lib/scrape-queue";
 import { withRateLimit } from "@/lib/with-ratelimit";
 import { logAudit } from "@/utils/auditLogger";
-
-export async function requeueStaleScrapeEntries(olderThanDays: number) {
-  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
-  const db = (await getMongoClient()).db();
-  const result = await db.collection("scrape_queue").updateMany(
-    { state: "done", doneAt: { $lt: cutoff } },
-    { $set: { state: "queued", attempts: 0 } }
-  );
-  return result.modifiedCount;
-}
 
 export const POST = withRateLimit(
   async (req: NextRequest) => {

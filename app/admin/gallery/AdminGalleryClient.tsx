@@ -61,7 +61,7 @@ export default function AdminGalleryClient({
           status: nextStatus,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; photoUrl?: string };
       if (!res.ok) {
         setStatusMessage({ ok: false, text: data.error ?? "Failed to update photo status." });
         return;
@@ -69,7 +69,7 @@ export default function AdminGalleryClient({
       setPhotos((prev) =>
         prev.map((p) =>
           p.albumId === row.albumId && p.photoId === row.photoId
-            ? { ...p, status: nextStatus }
+            ? { ...p, status: nextStatus, url: data.photoUrl ?? p.url }
             : p
         )
       );

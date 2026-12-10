@@ -3,14 +3,21 @@ import { Types } from "mongoose";
 import { connectDB } from "@/lib/db";
 import { getAdmin } from "@/lib/admin";
 import { withRateLimit } from "@/lib/with-ratelimit";
+import { deleteImageFromR2ByUrl, getR2Config, uploadImageToR2 } from "@/lib/r2";
 import { logAudit } from "@/utils/auditLogger";
 import GalleryAlbum from "@/models/GalleryAlbum";
 import GalleryMedia from "@/models/GalleryMedia";
 
-async function cleanupMongoMediaIfUnused(url: string) {
-  const match = /^\/api\/gallery\/media\/([0-9a-f]{24})$/i.exec(url);
+const MEDIA_PATH_RE = /^\/api\/gallery\/media\/([0-9a-f]{24})$/i;
+
+async function cleanupMongoMediaIfPresent(url: string) {
+  const match = MEDIA_PATH_RE.exec(url);
   if (!match) return;
   await GalleryMedia.deleteOne({ _id: match[1] }).catch(() => undefined);
+}
+
+async function cleanupGalleryAsset(url: string) {
+  await Promise.all([cleanupMongoMediaIfPresent(url), deleteImageFromR2ByUrl(url)]);
 }
 
 export const PATCH = withRateLimit(
@@ -52,13 +59,42 @@ export const PATCH = withRateLimit(
       return NextResponse.json({ error: "Photo not found in album." }, { status: 404 });
     }
 
+    const previousUrl = photo.url;
+
+    // When approving a pending MongoDB submission while R2 is configured,
+    // promote it to the public R2 CDN and remove the temporary MongoDB copy.
+    if (nextStatus === "approved" && getR2Config()) {
+      const mediaMatch = MEDIA_PATH_RE.exec(photo.url);
+      if (mediaMatch) {
+        const media = await GalleryMedia.findById(mediaMatch[1]).select("data contentType");
+        if (media) {
+          try {
+            photo.url = await uploadImageToR2({
+              prefix: `gallery/${album.slug}`,
+              data: media.data,
+              contentType: media.contentType,
+            });
+          } catch (error) {
+            const msg = error instanceof Error ? error.message : "Failed to publish photo to R2.";
+            return NextResponse.json({ error: msg }, { status: 502 });
+          }
+          await GalleryMedia.deleteOne({ _id: media._id }).catch(() => undefined);
+        }
+      }
+    }
+
+    // If an already-approved R2 photo is later rejected, purge its public R2 object.
+    if (nextStatus === "rejected") {
+      await deleteImageFromR2ByUrl(previousUrl);
+    }
+
     photo.status = nextStatus;
     photo.reviewedBy = new Types.ObjectId(admin.id);
     photo.reviewedAt = new Date();
 
-    if (nextStatus === "approved" && !album.coverUrl) {
+    if (nextStatus === "approved" && (!album.coverUrl || album.coverUrl === previousUrl)) {
       album.coverUrl = photo.url;
-    } else if (nextStatus === "rejected" && album.coverUrl === photo.url) {
+    } else if (nextStatus === "rejected" && album.coverUrl === previousUrl) {
       const nextCover = album.photos.find((p) => p.status === "approved" && p.url !== photo.url);
       album.coverUrl = nextCover?.url ?? undefined;
     }
@@ -76,7 +112,7 @@ export const PATCH = withRateLimit(
       diff: { slug: album.slug, photoUrl: photo.url, status: nextStatus },
     });
 
-    return NextResponse.json({ success: true, status: nextStatus });
+    return NextResponse.json({ success: true, status: nextStatus, photoUrl: photo.url });
   },
   { key: "admin:gallery:patch", maxRequests: 60, window: "1 m" }
 );
@@ -119,7 +155,7 @@ export const DELETE = withRateLimit(
       await album.save();
     }
 
-    await cleanupMongoMediaIfUnused(removed.url);
+    await cleanupGalleryAsset(removed.url);
 
     await logAudit({
       req,

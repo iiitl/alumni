@@ -1,15 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/db";
-import { getCurrentUser } from "@/lib/rbac";
-import { getMongoClient } from "@/lib/mongodb";
+import { getCurrentUser, isOwnerEmail } from "@/lib/rbac";
+import { deleteUserAndCleanup } from "@/lib/user-cleanup";
 import { withRateLimit } from "@/lib/with-ratelimit";
-import { isOwnerEmail } from "@/lib/rbac";
 import { logAudit } from "@/utils/auditLogger";
 import User from "@/models/User";
 import Alumnus from "@/models/Alumnus";
-import EventRsvp from "@/models/EventRsvp";
-import AppToken from "@/models/AppToken";
 
 const LINKEDIN_URL = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i;
 
@@ -176,20 +173,7 @@ export const DELETE = withRateLimit(
       }
     }
 
-    if (doc.alumnusId) {
-      await Alumnus.updateOne(
-        { _id: doc.alumnusId, verificationStatus: "claimed" },
-        { $set: { verificationStatus: "approved" } }
-      );
-    }
-
-    const db = (await getMongoClient()).db();
-    await Promise.all([
-      db.collection("accounts").deleteMany({ userId: doc._id }),
-      EventRsvp.deleteMany({ userId: doc._id }),
-      AppToken.deleteMany({ userId: doc._id }),
-      User.deleteOne({ _id: doc._id }),
-    ]);
+    await deleteUserAndCleanup(doc._id, doc.alumnusId);
 
     await logAudit({
       req,

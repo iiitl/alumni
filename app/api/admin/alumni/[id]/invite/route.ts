@@ -9,6 +9,16 @@ import { sendEmail } from "@/lib/email";
 import { logAudit } from "@/utils/auditLogger";
 import Alumnus from "@/models/Alumnus";
 import AppToken from "@/models/AppToken";
+import User from "@/models/User";
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 export const POST = withRateLimit(
   async (req: NextRequest, context: { params: Promise<{ id: string }> }) => {
@@ -43,9 +53,27 @@ export const POST = withRateLimit(
     }
 
     await connectDB();
-    const alumnus = await Alumnus.findById(id).lean();
+    const [alumnus, existingUser] = await Promise.all([
+      Alumnus.findById(id).lean(),
+      User.findOne({ email }).select("_id").lean(),
+    ]);
+
     if (!alumnus) {
       return NextResponse.json({ error: "Alumnus record not found" }, { status: 404 });
+    }
+
+    if (alumnus.verificationStatus !== "pending" && alumnus.verificationStatus !== "approved") {
+      return NextResponse.json(
+        { error: "Only unclaimed (pending or approved) alumni records can be invited." },
+        { status: 409 }
+      );
+    }
+
+    if (existingUser) {
+      return NextResponse.json(
+        { error: "An account with this email already exists. Ask the member to claim via /claim." },
+        { status: 409 }
+      );
     }
 
     const rawToken = randomUUID();
@@ -62,11 +90,12 @@ export const POST = withRateLimit(
     const inviteUrl = new URL("/invite", authUrl);
     inviteUrl.searchParams.set("token", rawToken);
 
+    const safeHtmlName = escapeHtml(alumnus.name);
     const sent = await sendEmail({
       to: email,
       subject: "Claim your IIIT Lucknow Alumni Network profile",
       text: `Hi ${alumnus.name},\n\nYou are invited to claim your profile on the IIITL Alumni Network: ${inviteUrl}\n\nThis link expires in 7 days.`,
-      html: `<p>Hi ${alumnus.name},</p><p>You are invited to claim your profile on the IIITL Alumni Network:</p><p><a href="${inviteUrl}">Claim your alumni profile</a></p><p>This one-time link expires in 7 days.</p>`,
+      html: `<p>Hi ${safeHtmlName},</p><p>You are invited to claim your profile on the IIITL Alumni Network:</p><p><a href="${inviteUrl}">Claim your alumni profile</a></p><p>This one-time link expires in 7 days.</p>`,
     });
 
     await logAudit({

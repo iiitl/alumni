@@ -110,17 +110,8 @@ export async function proxy(request: NextRequest) {
       loginUrl.searchParams.set("next", pathname);
       return NextResponse.redirect(loginUrl);
     }
-
-    const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/") || pathname.startsWith("/api/admin/");
-    if (isAdminRoute) {
-      const role = session.user.role;
-      if (role !== "admin" && role !== "owner") {
-        if (isApi) {
-          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-        }
-        return NextResponse.redirect(new URL("/dashboard", request.url));
-      }
-    }
+    // Admin/owner role gates are enforced dynamically from MongoDB in app/admin/layout.tsx
+    // and /api/admin/* handlers via getAdmin()/getOwner() so role changes take effect immediately.
   }
 
   if (name === "auth" || name === "api") return NextResponse.next();

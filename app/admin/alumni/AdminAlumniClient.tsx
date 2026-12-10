@@ -261,16 +261,18 @@ export default function AdminAlumniClient({
                       Reject
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInviteId(r.id);
-                      setInviteEmail("");
-                    }}
-                    className="cursor-pointer rounded-[2px] border border-border px-3 py-1.5 font-mono text-xs text-foreground hover:bg-surface"
-                  >
-                    Invite to Claim
-                  </button>
+                  {(r.verificationStatus === "pending" || r.verificationStatus === "approved") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInviteId(r.id);
+                        setInviteEmail("");
+                      }}
+                      className="cursor-pointer rounded-[2px] border border-border px-3 py-1.5 font-mono text-xs text-foreground hover:bg-surface"
+                    >
+                      Invite to Claim
+                    </button>
+                  )}
                 </>
               )}
             </div>

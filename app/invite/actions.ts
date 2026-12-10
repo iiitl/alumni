@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connectDB } from "@/lib/db";
 import { isSignupToken, passwordProblem } from "@/lib/auth-utils";
+import { isOwnerEmail } from "@/lib/roles";
 import { clientIpKey } from "@/lib/client-ip";
 import { limit } from "@/lib/ratelimit";
 import AppToken from "@/models/AppToken";
@@ -41,48 +42,62 @@ export async function acceptAlumnusInvite(token: string, formData: FormData) {
     redirect("/login?error=TokenExpired");
   }
 
-  const alumnus = await Alumnus.findById(claimedToken.alumnusId).lean();
-  if (!alumnus) {
+  // Refuse cleanly before touching the Alumnus listing if an account already owns this email.
+  const existingUser = await User.findOne({ email: claimedToken.email }).select("_id").lean();
+  if (existingUser) {
+    redirect("/login?error=AccountAlreadyExists");
+  }
+
+  // Atomically claim the Alumnus record only if it is still pending or approved.
+  const previousAlumnus = await Alumnus.findOneAndUpdate(
+    {
+      _id: claimedToken.alumnusId,
+      verificationStatus: { $in: ["pending", "approved"] },
+    },
+    { $set: { verificationStatus: "claimed" } },
+    { new: false }
+  ).lean();
+
+  if (!previousAlumnus) {
     redirect("/login?error=InvalidToken");
   }
 
   const hashedPassword = await bcrypt.hash(password, 10);
   const now = new Date();
 
-  await User.findOneAndUpdate(
-    { email: claimedToken.email },
-    {
-      $set: {
-        name: alumnus.name,
-        hashedPassword,
-        memberRole: "alumni",
-        branch: alumnus.branch ?? undefined,
-        degree: alumnus.degree ?? undefined,
-        graduationYear: alumnus.batch ?? undefined,
-        company: alumnus.company ?? undefined,
-        city: alumnus.city ?? undefined,
-        headline: alumnus.headline ?? undefined,
-        linkedinUrl: alumnus.linkedinUrl ?? undefined,
-        image: alumnus.photoUrl ?? undefined,
-        skills: alumnus.skills ?? [],
-        alumnusId: alumnus._id,
-        verificationStatus: "verified",
-        verificationMethod: "admin_manual",
-        onboardingCompleted: true,
-        emailVerified: now,
-      },
-      $setOnInsert: {
-        email: claimedToken.email,
-        role: "user",
-      },
-    },
-    { upsert: true }
-  );
-
-  await Alumnus.updateOne(
-    { _id: alumnus._id },
-    { $set: { verificationStatus: "claimed" } }
-  );
+  try {
+    await User.create({
+      email: claimedToken.email,
+      name: previousAlumnus.name,
+      hashedPassword,
+      role: isOwnerEmail(claimedToken.email) ? "owner" : "user",
+      memberRole: "alumni",
+      branch: previousAlumnus.branch ?? undefined,
+      degree: previousAlumnus.degree ?? undefined,
+      graduationYear: previousAlumnus.batch ?? undefined,
+      company: previousAlumnus.company ?? undefined,
+      city: previousAlumnus.city ?? undefined,
+      headline: previousAlumnus.headline ?? undefined,
+      linkedinUrl: previousAlumnus.linkedinUrl ?? undefined,
+      image: previousAlumnus.photoUrl ?? undefined,
+      skills: previousAlumnus.skills ?? [],
+      alumnusId: previousAlumnus._id,
+      verificationStatus: "verified",
+      verificationMethod: "admin_manual",
+      onboardingCompleted: true,
+      emailVerified: now,
+    });
+  } catch (error) {
+    // Roll back the Alumnus claim if a concurrent account creation collided on email.
+    await Alumnus.updateOne(
+      { _id: previousAlumnus._id, verificationStatus: "claimed" },
+      { $set: { verificationStatus: previousAlumnus.verificationStatus } }
+    );
+    if ((error as { code?: unknown }).code === 11000) {
+      redirect("/login?error=AccountAlreadyExists");
+    }
+    throw error;
+  }
 
   redirect("/login?success=InviteClaimed");
 }

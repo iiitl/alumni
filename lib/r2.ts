@@ -163,3 +163,29 @@ export async function uploadImageToR2(params: {
 
   return `${config.publicUrl}/${key}`;
 }
+
+/**
+ * Deletes an object from Cloudflare R2 when `url` belongs to the configured
+ * `R2_PUBLIC_URL`. No-ops safely if R2 is not configured or URL is non-R2.
+ */
+export async function deleteImageFromR2ByUrl(url: string): Promise<void> {
+  const config = getR2Config();
+  if (!config) return;
+  const prefix = `${config.publicUrl}/`;
+  if (!url.startsWith(prefix)) return;
+
+  const key = url.slice(prefix.length);
+  if (!key) return;
+
+  const signed = signR2Request({
+    config,
+    method: "DELETE",
+    key,
+    payload: Buffer.alloc(0),
+  });
+
+  await fetch(signed.url, {
+    method: "DELETE",
+    headers: signed.headers,
+  }).catch(() => undefined);
+}

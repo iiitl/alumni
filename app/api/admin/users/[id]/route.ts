@@ -3,9 +3,9 @@ import { Types } from "mongoose";
 import { connectDB } from "@/lib/db";
 import { getAdmin, getOwner } from "@/lib/admin";
 import { withRateLimit } from "@/lib/with-ratelimit";
-import { getMongoClient } from "@/lib/mongodb";
 import { isOwnerEmail, resolveEffectiveRole } from "@/lib/rbac";
 import { parseIiitlRoll } from "@/lib/iiitl-identity";
+import { deleteUserAndCleanup } from "@/lib/user-cleanup";
 import { logAudit } from "@/utils/auditLogger";
 import Alumnus from "@/models/Alumnus";
 import User from "@/models/User";
@@ -33,6 +33,14 @@ export const PATCH = withRateLimit(
     const target = await User.findById(id);
     if (!target) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const existingTargetRole = resolveEffectiveRole(target.email, target.role);
+    if ((existingTargetRole === "owner" || existingTargetRole === "admin") && admin.role !== "owner") {
+      return NextResponse.json(
+        { error: "Only the site owner can modify administrator or owner accounts." },
+        { status: 403 }
+      );
     }
 
     const diff: Record<string, unknown> = {};
@@ -122,6 +130,10 @@ export const PATCH = withRateLimit(
     if (body.rejectClaim === true && target.pendingClaimAlumnusId) {
       diff.rejectedClaimAlumnusId = target.pendingClaimAlumnusId.toString();
       target.pendingClaimAlumnusId = null;
+      if (target.verificationStatus === "pending") {
+        diff.verificationStatus = { from: target.verificationStatus, to: "unverified" };
+        target.verificationStatus = "unverified";
+      }
     }
 
     if (typeof body.rollNumber === "string" && body.rollNumber.trim()) {
@@ -221,9 +233,7 @@ export const DELETE = withRateLimit(
     const targetEmail = target.email;
     const targetRole = resolveEffectiveRole(target.email, target.role);
 
-    const db = (await getMongoClient()).db();
-    await db.collection("accounts").deleteMany({ userId: target._id });
-    await User.deleteOne({ _id: target._id });
+    await deleteUserAndCleanup(target._id, target.alumnusId);
 
     await logAudit({
       req,

@@ -48,13 +48,18 @@ export default async function InvitePage(props: {
 
   const alumnus = invite?.alumnusId ? await Alumnus.findById(invite.alumnusId).lean() : null;
 
-  if (!invite || !alumnus) {
+  if (
+    !invite ||
+    !alumnus ||
+    (alumnus.verificationStatus !== "pending" && alumnus.verificationStatus !== "approved")
+  ) {
     return (
       <Section className="py-20">
         <div className="mx-auto max-w-md rounded-[4px] border border-border bg-background p-8">
-          <h1 className="font-serif text-3xl font-normal">Invitation expired</h1>
+          <h1 className="font-serif text-3xl font-normal">Invitation unavailable</h1>
           <p className="mt-2 text-sm text-muted">
-            This invitation link has expired or already been used.
+            This invitation link has expired, already been used, or its alumni record was already
+            claimed.
           </p>
         </div>
       </Section>

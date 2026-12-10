@@ -57,11 +57,17 @@ export const POST = withRateLimit(
     const bytes = Buffer.from(await file.arrayBuffer());
     const slug = slugify(title) || `album-${Date.now()}`;
 
+    const isAdminOrOwner = user.role === "admin" || user.role === "owner";
+    const status: GalleryPhotoStatus = isAdminOrOwner ? "approved" : "pending";
+    const now = new Date();
+
     await connectDB();
 
     let photoUrl: string;
     try {
-      if (getR2Config()) {
+      // Pending member submissions stay inside private MongoDB storage (gated by
+      // /api/gallery/media/[id]) until approved, never exposed on public R2 CDN first.
+      if (isAdminOrOwner && getR2Config()) {
         photoUrl = await uploadImageToR2({
           prefix: `gallery/${slug}`,
           data: bytes,
@@ -80,10 +86,6 @@ export const POST = withRateLimit(
       const msg = error instanceof Error ? error.message : "Upload failed.";
       return NextResponse.json({ error: msg }, { status: 400 });
     }
-
-    const isAdminOrOwner = user.role === "admin" || user.role === "owner";
-    const status: GalleryPhotoStatus = isAdminOrOwner ? "approved" : "pending";
-    const now = new Date();
 
     const album = await GalleryAlbum.findOneAndUpdate(
       { slug },
