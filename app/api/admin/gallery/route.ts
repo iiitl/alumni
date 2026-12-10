@@ -59,6 +59,17 @@ export const PATCH = withRateLimit(
       return NextResponse.json({ error: "Photo not found in album." }, { status: 404 });
     }
 
+    if (
+      nextStatus === "approved" &&
+      photo.status === "rejected" &&
+      !MEDIA_PATH_RE.test(photo.url)
+    ) {
+      return NextResponse.json(
+        { error: "This photo's file was removed on rejection; ask the member to re-upload." },
+        { status: 409 }
+      );
+    }
+
     const previousUrl = photo.url;
 
     // When approving a pending MongoDB submission while R2 is configured,
@@ -67,19 +78,23 @@ export const PATCH = withRateLimit(
       const mediaMatch = MEDIA_PATH_RE.exec(photo.url);
       if (mediaMatch) {
         const media = await GalleryMedia.findById(mediaMatch[1]).select("data contentType");
-        if (media) {
-          try {
-            photo.url = await uploadImageToR2({
-              prefix: `gallery/${album.slug}`,
-              data: media.data,
-              contentType: media.contentType,
-            });
-          } catch (error) {
-            const msg = error instanceof Error ? error.message : "Failed to publish photo to R2.";
-            return NextResponse.json({ error: msg }, { status: 502 });
-          }
-          await GalleryMedia.deleteOne({ _id: media._id }).catch(() => undefined);
+        if (!media) {
+          return NextResponse.json(
+            { error: "Pending photo data is no longer available; ask the member to re-upload." },
+            { status: 409 }
+          );
         }
+        try {
+          photo.url = await uploadImageToR2({
+            prefix: `gallery/${album.slug}`,
+            data: media.data,
+            contentType: media.contentType,
+          });
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : "Failed to publish photo to R2.";
+          return NextResponse.json({ error: msg }, { status: 502 });
+        }
+        await GalleryMedia.deleteOne({ _id: media._id }).catch(() => undefined);
       }
     }
 

@@ -198,15 +198,21 @@ export default function AdminGalleryClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3">
-                {row.status !== "approved" && (
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleStatus(row, "approved")}
-                    className="cursor-pointer rounded-[2px] bg-brand px-3 py-1 font-mono text-[11px] font-semibold text-white uppercase hover:bg-brand-700 disabled:opacity-50"
-                  >
-                    Approve
-                  </button>
+                {row.status !== "approved" &&
+                  !(row.status === "rejected" && !row.url.startsWith("/api/gallery/media/")) && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleStatus(row, "approved")}
+                      className="cursor-pointer rounded-[2px] bg-brand px-3 py-1 font-mono text-[11px] font-semibold text-white uppercase hover:bg-brand-700 disabled:opacity-50"
+                    >
+                      Approve
+                    </button>
+                  )}
+                {row.status === "rejected" && !row.url.startsWith("/api/gallery/media/") && (
+                  <span className="font-mono text-[10px] text-muted uppercase">
+                    File purged on reject
+                  </span>
                 )}
                 {row.status !== "rejected" && (
                   <button
